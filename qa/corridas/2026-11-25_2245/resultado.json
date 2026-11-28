@@ -1,0 +1,94 @@
+{
+  "fecha": "2026-11-25T22:45:03.225Z",
+  "base": "https://korexf.com",
+  "commit": "24905ea",
+  "canario": null,
+  "verde": true,
+  "limpieza": "usuario de borrado eliminado (korexqa8e00a8fe38@euploading.com) · korexqa86050b8c3b@euploading.com queda de relevo para la próxima corrida",
+  "regresion": {
+    "base": "65ab9de (2026-11-25T15:00:02.460Z)",
+    "rotos": []
+  },
+  "flujos": [
+    {
+      "flujo": "registro",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/01-registro-formulario.png",
+        "capturas/02-registro-cuenta-creada.png",
+        "capturas/03-registro-panel.png"
+      ],
+      "ms": 11836
+    },
+    {
+      "flujo": "login",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/04-login-panel.png"
+      ],
+      "ms": 3978
+    },
+    {
+      "flujo": "agregar-deuda",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/05-agregar-deuda-formulario.png",
+        "capturas/06-agregar-deuda-lista.png"
+      ],
+      "ms": 5043
+    },
+    {
+      "flujo": "plan",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/07-plan-plan.png"
+      ],
+      "ms": 2585
+    },
+    {
+      "flujo": "calendario",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/08-calendario-calendario.png"
+      ],
+      "ms": 2739
+    },
+    {
+      "flujo": "suscripciones",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/09-suscripciones-formulario.png",
+        "capturas/10-suscripciones-lista.png"
+      ],
+      "ms": 4453
+    },
+    {
+      "flujo": "conectar-ia",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/11-conectar-ia-guia.png",
+        "capturas/12-conectar-ia-planes.png"
+      ],
+      "ms": 2685
+    },
+    {
+      "flujo": "borrar-cuenta",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/13-borrar-cuenta-aviso.png",
+        "capturas/14-borrar-cuenta-confirmar.png",
+        "capturas/15-borrar-cuenta-borrada.png",
+        "capturas/16-borrar-cuenta-reingreso-rechazado.png"
+      ],
+      "ms": 10667
+    }
+  ]
+}
