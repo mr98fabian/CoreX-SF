@@ -1,0 +1,5 @@
+2026-11-28 17:39:00 -0600  POST recover mr98fabian+mx13e@gmail.com -> HTTP 200  
+2026-11-28 17:39:19 -0600  GET verify (recovery) -> HTTP 303  Location=https://korexf.com/login#…  type=recovery  access_token=sí
+2026-11-28 17:39:19 -0600  PUT /auth/v1/user (nueva contraseña) -> HTTP 200  
+2026-11-28 17:39:19 -0600  login con la NUEVA -> HTTP 200  access_token=sí
+2026-11-28 17:39:20 -0600  login con la VIEJA -> HTTP 400  Invalid login credentials
