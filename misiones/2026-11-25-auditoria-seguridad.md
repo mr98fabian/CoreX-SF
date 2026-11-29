@@ -122,3 +122,24 @@ Informativo (no hallazgo): el token demo es público por diseño y entra a una c
 - H-08 (SMTP/límites de Auth) y H-13 (`GOOGLE_RTDN_SERVICE_ACCOUNT`) quedan pendientes de confirmar en los paneles.
 - La matriz se ejecutó contra la app real en proceso y no contra el servidor de producción: es la única forma de
   probar escrituras cruzadas sin tocar datos reales. Producción se sondeó solo con lecturas y peticiones rechazadas.
+
+## Anotación 2026-11-29 — decisión de Fabian (2026-11-27) y estado (misión 34)
+Decisión tomada en el chat el 2026-11-27; se registra aquí. Verificación en `origin/main` = `d583622`.
+
+| Hallazgo | Decisión | Estado verificado | Evidencia |
+|---|---|---|---|
+| H-02 | Arreglar antes del lanzamiento | **Arreglado en código** (M21, `9cb8c50`) | `backend/rate_limit.py`: clave = hash del bearer o IP real vía `X-Forwarded-For` solo desde `TRUSTED_PROXY_CIDRS`; `main.py:45` dependencia global `enforce_default_limit` (sustituye a `SlowAPIMiddleware`); `tests/test_rate_limit_keys.py` en verde. No probado contra producción. |
+| H-04 | Arreglar antes del lanzamiento | **Arreglado en código** (M23, `5428c7d`) | `@capacitor/android` y `@capacitor/core` 8.6.3 en `package-lock.json` (≥ 8.3.5). Llega al usuario con el AAB que esté en Play (1.0.9 o posterior). |
+| H-05 | Arreglar antes del lanzamiento | **Arreglado en código** (M21) | `requirements.txt`: `PyJWT[crypto]==2.15.1`, `python-multipart==0.0.34`, `starlette==1.10.0`, `fastapi==0.165.0`. |
+| H-06 | Arreglar antes del lanzamiento | **Arreglado en código** (M21) | `vercel.json`: `Content-Security-Policy` con `frame-ancestors 'none'` y `X-Frame-Options: DENY`; `tests/test_vercel_headers.py` en verde. La comprobación con `curl -sI https://korexf.com` sigue aparte (nota de la M21). |
+| H-07 | Arreglar antes del lanzamiento | **Por confirmar en panel** (no visible desde el repo) | Supabase → proyecto KoreX → Authentication → Sign In / Providers → Email → «Prevent use of leaked passwords» activado (en algunos planes está en Authentication → Attack Protection). Comprobar: interruptor en ON y que el advisor de seguridad ya no lista `auth_leaked_password_protection`. |
+| H-08 | Arreglar antes del lanzamiento | **SMTP propio hecho (M13); límite por confirmar** | M13 (`misiones/2026-11-25-smtp-supabase.md`): SMTP de Resend activo y «Rate limit for sending emails» = 100/h. Ruta: Supabase → Authentication → Rate Limits (y Authentication → Emails → SMTP Settings). Comprobar: SMTP personalizado activo y el límite de correos ≥ lo que espera el lanzamiento (100/h fue lo medido el 2026-11-25). |
+| H-12 | Arreglar antes del lanzamiento | **Arreglado en código** (M23) | `AndroidManifest.xml`: `android:allowBackup="false"`; `app/build.gradle`: `minifyEnabled true`. |
+| H-13 | Arreglar antes del lanzamiento | **NO arreglado: la variable falta en Railway (inventario del 2026-11-29); en código sigue opcional** | `routers/google_play.py:256` lee `GOOGLE_RTDN_SERVICE_ACCOUNT` y, si está vacía, acepta cualquier JWT OIDC de Google con nuestra audiencia. Ruta: Railway → proyecto KoreX → servicio CoreX-SF → Variables → existe `GOOGLE_RTDN_SERVICE_ACCOUNT` (el email de la cuenta de servicio de la suscripción push de Pub/Sub; Google Cloud → Pub/Sub → Subscriptions → la de RTDN → Authentication). Volverla obligatoria en código sería otra misión. |
+| H-03 | Riesgo aceptado hasta enero | Abierto (aceptado 2026-11-27) | Revisión: enero de 2027. |
+| H-09 | Riesgo aceptado hasta enero | Abierto (aceptado 2026-11-27) | Revisión: enero de 2027. |
+| H-10 | Riesgo aceptado hasta enero | Abierto (aceptado 2026-11-27) | Revisión: enero de 2027. |
+| H-11 | Riesgo aceptado hasta enero | Abierto (aceptado 2026-11-27) | Revisión: enero de 2027 (aceptable mientras haya 1 réplica). |
+| H-14 | Riesgo aceptado hasta enero | Abierto (aceptado 2026-11-27) | Revisión: enero de 2027. |
+
+Inventario de Railway (2026-11-29, solo nombres): ver el criterio 10 del Reporte de `misiones/2026-11-29-cierre-cola-m15.md`. Cierra el criterio 7 de esta misión.
