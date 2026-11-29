@@ -21,8 +21,8 @@ android {
         applicationId "com.korexf.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11
-        versionName "1.0.10"
+        versionCode 12
+        versionName "1.0.11"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -81,6 +81,16 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// A release without google-services.json ships push broken (1.0.10 crashed after login, C7):
+// release builds stop here. The file is gitignored; it comes from Firebase Console
+// (project corex-financial, app com.korexf.app) into android/app/.
+gradle.taskGraph.whenReady { graph ->
+    def releasing = graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') }
+    if (releasing && !file('google-services.json').exists()) {
+        throw new GradleException("google-services.json is missing in android/app/: a release build without it crashes when push registers (C7, 1.0.10).")
+    }
 }
 
 kotlin {

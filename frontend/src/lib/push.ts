@@ -62,14 +62,28 @@ let listening = false;
 /** With the permission granted: listen and register. Every app start re-registers, so a token
  * that changed (or a new time zone or language) reaches the server on its own. */
 export async function startPush(): Promise<void> {
-    if (!listening) {
-        listening = true;
-        await PushNotifications.addListener('registration', async (token: Token) => {
-            write(TOKEN_KEY, token.value);
-            await registerDevice(token.value);
-        });
+    // Push must never take the app down: without Firebase, register() crashes natively (1.0.10).
+    if (!(await firebaseReady())) {
+        console.warn('[push] Firebase is not configured in this build: push registration skipped');
+        return;
     }
-    await PushNotifications.register();
+    try {
+        if (!listening) {
+            listening = true;
+            await PushNotifications.addListener('registration', async (token: Token) => {
+                write(TOKEN_KEY, token.value);
+                await registerDevice(token.value);
+            });
+        }
+        await PushNotifications.register();
+    } catch (err) {
+        console.warn('[push] registration failed; the app goes on without push', err);
+    }
+}
+
+/** Asks the native side whether Firebase can start; a missing or old plugin counts as "no". */
+async function firebaseReady(): Promise<boolean> {
+    try { return (await AppSettings.firebaseReady()).ready === true; } catch { return false; }
 }
 
 /** The system dialog; registers when granted. */
@@ -108,4 +122,7 @@ export async function onNoticeTap(go: (path: string) => void): Promise<() => voi
 
 /** Our own tiny native plugin (android/.../system/AppSettingsPlugin.kt): opens this app's
  * notification settings, for when the permission was denied in the system. */
-export const AppSettings = registerPlugin<{ openNotificationSettings(): Promise<void> }>('AppSettings');
+export const AppSettings = registerPlugin<{
+    openNotificationSettings(): Promise<void>;
+    firebaseReady(): Promise<{ ready: boolean }>;
+}>('AppSettings');
