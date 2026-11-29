@@ -68,7 +68,7 @@ archivo. Los pendientes que siguen vivos fuera del merge se mantienen en la nota
 
 | Fila | Estado | Motivo |
 |------|--------|--------|
-| 9 | `en-curso` | Hay merge (PR #11, `43c1e06`, rama `docs/mision-9-prueba-stripe`), pero lo fusionado es solo el informe de hallazgos: el archivo dice «Todavía no se ha hecho ninguna compra» y la decisión de copy precio/impuestos (FTC) sigue abierta. El objetivo (compra de punta a punta) no está cumplido. Además, la cola dice `en-curso` y el archivo `en-auditoria`. Lo decide Mijo. |
+| 9 | `en-curso` | Hay merge (PR #11, `43c1e06`, rama `docs/mision-9-prueba-stripe`) y la compra de prueba **sí se hizo** el 2026-11-23: el checkout de Stripe (modo test) se pagó, la suscripción quedó en periodo de prueba hasta el 2026-11-30 y los webhooks respondieron 200. El informe fusionado es anterior a esa compra y por eso dice «Todavía no se ha hecho ninguna compra». Lo único pendiente es la decisión FTC sobre el copy de precio/impuestos (trabajada en la M29, PR #28). Además, la cola dice `en-curso` y el archivo `en-auditoria`. Lo decide Mijo. |
 | 6 | `bloqueada` | Fuera del alcance (no es `en-auditoria` ni `en-curso`). |
 | 24, 26, 27 | sin fila | Por orden de la misión: la M24 vive en `verificacion/push-1-0-9`, sin fusionar. |
 
@@ -112,5 +112,5 @@ Sin conflictos (la rama sale de `origin/main` = `e0e818a` y solo toca `misiones/
 
 ### Pendientes de Mijo / Fabian
 
-- Decidir la fila 9 (¿se completa la compra demo o se cierra como está?).
+- Decidir la fila 9: la compra demo ya se hizo (2026-11-23); falta solo la decisión FTC del copy (M29).
 - Crear el PR de esta rama (no creado, por orden de la misión).
