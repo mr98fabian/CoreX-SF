@@ -17,6 +17,7 @@ import {
     CreditCard, Crown, Tag, XCircle,
 } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { useInstalledVersion } from "@/hooks/useInstalledVersion";
 import { PAID_PLAN_ID } from '@/lib/pricing';
 import { PlanCards } from '@/components/kx/PlanCards';
 import { fetchSubStatus, longDate, planLabel as planDisplayName, type SubStatus } from '@/lib/planLimits';
@@ -92,6 +93,7 @@ export default function SettingsPage() {
     const { t, language, setLanguage } = useLanguage();
     const { formatMoney, formatMoneyShort } = useFormatMoney();
     usePageTitle(t("nav.settings"));
+    const installedVersion = useInstalledVersion();
     const { user, isDemo } = useAuth();
     const onboarding = useOnboarding();
 
@@ -769,7 +771,7 @@ export default function SettingsPage() {
                             </span>
                         </div>
                         <h2 className="text-4xl font-bold text-kx-ink tracking-tight">
-                            KoreX <span className="text-kx-ink2">v{__APP_VERSION__}</span>
+                            KoreX <span className="text-kx-ink2">v{installedVersion}</span>
                         </h2>
                         <p className="text-sm text-kx-ink2 max-w-md mx-auto">
                             {t("settings.about.tagline")}
@@ -783,7 +785,7 @@ export default function SettingsPage() {
                 <Card className="border-kx-line bg-kx-surface ">
                     <CardContent className="pt-4 pb-4 text-center">
                         <p className="text-[10px] text-kx-ink3 uppercase tracking-wider mb-1">{t("settings.about.version")}</p>
-                        <p className="text-lg font-bold text-kx-ink font-mono">{__APP_VERSION__}</p>
+                        <p className="text-lg font-bold text-kx-ink font-mono">{installedVersion}</p>
                     </CardContent>
                 </Card>
                 <Card className="border-kx-line bg-kx-surface ">
@@ -1229,7 +1231,7 @@ export default function SettingsPage() {
                         <div className="pt-6 mt-4 border-t border-kx-line ">
                             <div className="flex items-center justify-center gap-2 py-2">
                                 <div className="h-2 w-2 rounded-full bg-kx-paid animate-pulse" />
-                                <span className="text-[10px] text-kx-ink2 font-mono">KoreX v{__APP_VERSION__}</span>
+                                <span className="text-[10px] text-kx-ink2 font-mono">KoreX v{installedVersion}</span>
                             </div>
                         </div>
                     </div>

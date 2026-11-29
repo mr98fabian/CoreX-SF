@@ -56,7 +56,7 @@ describe('Más › App — visibility matrix', () => {
         await render();
         expect($('app-check')).not.toBeNull();
         expect($('app-download')).toBeNull();
-        expect($('app-version')!.textContent).toBe('KoreX v1.1 (2)');
+        expect($('app-version')!.textContent).toBe('KoreX v1.1');
         expect(fetchMock).not.toHaveBeenCalled(); // no automatic fetch: the check is manual
     });
 
