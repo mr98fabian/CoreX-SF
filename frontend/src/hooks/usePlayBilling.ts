@@ -19,19 +19,23 @@ export interface PlayBillingState {
     phase: PlayPhase;
     buy: () => Promise<void>;
     restore: () => Promise<void>;
-    /** "1 mes gratis, luego MX$1,799.00/año" — null until Play answers or without a trial */
+    /** "7 días gratis, luego MX$1,799.00/año" — null until Play answers or without a trial */
     trialLine: string | null;
     /** Play's localized recurring price, or the loading / unavailable text */
     priceText: string;
 }
 
-function trialText(iso: string | null, t: (k: string) => string): string | null {
+/**
+ * Misión 29 (FTC: shown = charged = trial length): the trial is always said in days, never in
+ * months. Play's offer `prueba-7-dias` reports P7D. A month-long period has no exact day count
+ * (28–31), so it gets no line of ours: Play's own purchase sheet states it, and the mismatch with
+ * TRIAL_DAYS is a Play Console fix, not copy.
+ */
+export function playTrialText(iso: string | null, t: (k: string) => string): string | null {
     if (!iso) return null;
-    const m = /^P(\d+)([DWM])$/.exec(iso);
+    const m = /^P(\d+)([DW])$/.exec(iso);
     if (!m) return null;
-    const n = Number(m[1]);
-    if (m[2] === 'M' && n === 1) return t('billing.trialMonth');
-    const days = m[2] === 'D' ? n : m[2] === 'W' ? n * 7 : n * 30;
+    const days = Number(m[1]) * (m[2] === 'W' ? 7 : 1);
     return t('billing.trialDays').replace('{n}', String(days));
 }
 
@@ -114,7 +118,7 @@ export function usePlayBilling({ enabled, onActivated }: { enabled: boolean; onA
 
     // Off the Play flow (web) nothing is computed: the screen keeps its own USD figures
     const priceText = !enabled ? '' : product?.formattedPrice ?? (unavailable ? t('billing.unavailable') : t('billing.priceLoading'));
-    const trial = trialText(product?.trialPeriod ?? null, t);
+    const trial = playTrialText(product?.trialPeriod ?? null, t);
     const trialLine = trial && product?.formattedPrice ? `${trial}, ${t('billing.then').replace('{price}', product.formattedPrice)}` : null;
     return { product, unavailable, phase, buy, restore, trialLine, priceText };
 }
