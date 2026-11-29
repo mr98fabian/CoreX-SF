@@ -39,7 +39,7 @@ export function PlanCards({ currentPlan, onChoose, busy, ctaLabel, store }: Prop
                     <div key={p.id} data-testid={`plan-${p.id}`}
                         className={`relative rounded-[20px] border bg-kx-surface p-[18px] ${hero ? 'kx-elev-1 border-[rgba(245,158,11,.55)]' : 'border-kx-line'}`}>
                         <p className={`text-xs font-bold uppercase tracking-[.16em] ${hero ? 'text-kx-amber-soft' : 'text-kx-ink2'}`}>{p.name}</p>
-                        <p className={`kx-num mt-1 font-light text-kx-ink ${hero ? 'text-[34px]' : 'text-[26px]'}`}>
+                        <p data-testid="plans-price" className={`kx-num mt-1 font-light text-kx-ink ${hero ? 'text-[34px]' : 'text-[26px]'}`}>
                             {hero && store ? store.price : formatMoney(p.annual)}
                             {hero && <small className="ml-1 text-xs font-normal text-kx-ink2">{es ? '/año' : '/yr'}{!store && ` ${taxNote(es)}`}</small>}
                         </p>

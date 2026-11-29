@@ -35,6 +35,7 @@ aprueba merges.
 | 29 | Copy de precio y prueba antes del lanzamiento (FTC) | en-auditoria | Rama `fix/copy-precio-prueba-ftc`; archivo `misiones/2026-11-29-copy-precio-prueba.md`; decisión de Fabian (2026-11-29): arreglar el copy antes del lanzamiento; pendiente de Fabian: Play EE. UU. USD 99.99 vs web USD 100.00 + impuestos (panel) |
 | 26 | Fix: login colgado tras salir de la demo (AuthContext) | en-auditoria | Rama `fix/auth-demo-listen`; archivo `misiones/2026-11-28-authcontext-demo.md`; hallazgo de la M24; pendiente de Fabian: humo C7 con cuenta real en el emulador |
 | 30 | Registro «roto» en producción: sonda QA 0/8 desde el 26 nov | en-auditoria | Rama `fix/sonda-qa-registro`; archivo `misiones/2026-11-29-registro-roto-qa.md`; causa: la sonda esperaba «¡Cuenta creada!» (copy de la M19), el registro funcionaba; corrida verde `2026-11-29_1146` 8/8; 21 cuentas QA huérfanas borradas (2026-11-29, orden de Fabian) |
+| 32 | data-testid estables para la sonda QA (8 flujos) | en-auditoria | Rama `feat/data-testid-sonda`; archivo `misiones/2026-11-29-data-testid-sonda.md`; quita la causa de la M30 (sonda atada al copy); 8/8 estricto contra la preview (`corridas/2026-11-29_1218`); pendiente de Fabian: 8/8 estricto en korexf.com tras el deploy |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran

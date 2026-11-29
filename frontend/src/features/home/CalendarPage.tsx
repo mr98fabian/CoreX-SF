@@ -18,11 +18,11 @@ export default function CalendarPage() {
     return (
         <div className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
             <div className="mx-auto max-w-xl space-y-5 px-5 pt-6">
-                <BankHeader title={es ? 'Tu calendario de deuda' : 'Your debt calendar'} />
+                <BankHeader title={es ? 'Tu calendario de deuda' : 'Your debt calendar'} titleTestId="calendar-heading" />
                 {s.loading && <div className="h-[420px] kx-shimmer rounded-[20px]" aria-busy="true" />}
                 {s.error && <ErrorState text={es ? 'No pudimos cargar tu calendario.' : "We couldn't load your calendar."} retry={es ? 'Reintentar' : 'Retry'} onRetry={s.reload} />}
                 {!s.loading && !s.error && (s.totalDebt <= 0
-                    ? <Section tone="paid" title={es ? 'Todo en verde' : 'All green'}>
+                    ? <Section tone="paid" title={es ? 'Todo en verde' : 'All green'} testId="calendar-all-green">
                         <p className="text-sm text-kx-ink2">{es ? 'No tienes deuda registrada: tu calendario está en verde.' : 'No debt on record: your calendar is green.'}</p>
                     </Section>
                     : <Section tone="neutral" title={es ? 'El color es tu deuda' : 'Color is your debt'}>

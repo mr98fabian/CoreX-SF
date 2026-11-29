@@ -153,7 +153,7 @@ export function DebtCalendar({ months, maxDebt, paydays, live, compact, example 
                         <span aria-hidden="true" className="pointer-events-none absolute -inset-x-4 -inset-y-6 -z-10" style={{ background: 'var(--kx-foco)' }} />
                         <p className="text-[10.5px] font-bold uppercase tracking-[.15em] text-kx-ink2">{es ? 'Debes' : 'You owe'}</p>
                         <p className={cx('kx-hero-number mt-0.5 text-kx-ink', heroText.length > 9 ? 'text-[44px]' : 'text-[56px]')}>{heroText}</p>
-                        <p className="text-xs text-kx-ink2">{heroNote}</p>
+                        <p data-testid="calendar-month-balance" className="text-xs text-kx-ink2">{heroNote}</p>
                         {monthCharges != null && monthCharges > 0 && (
                             <p className="mt-1 text-xs text-kx-ink2" data-testid="month-charges">
                                 {es ? 'Te cobran este mes (fechado) ' : 'Charged this month (dated) '}<b className="kx-num text-kx-ink">{formatMoney(monthCharges)}</b>

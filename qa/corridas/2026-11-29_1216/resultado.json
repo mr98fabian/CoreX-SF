@@ -1,0 +1,95 @@
+{
+  "fecha": "2026-11-29T12:16:05.985Z",
+  "base": "https://corex-bbg6pvssp-fabianmurillos-projects-08787709.vercel.app",
+  "soloTestid": true,
+  "commit": "4ce4724",
+  "canario": null,
+  "verde": false,
+  "limpieza": "usuario de borrado eliminado (korexqa05a1c2d4db@euploading.com) · korexqa737fb3c5a8@euploading.com queda de relevo para la próxima corrida",
+  "regresion": {
+    "base": "60c91bb (2026-11-29T11:46:55.508Z)",
+    "rotos": [
+      "registro",
+      "agregar-deuda",
+      "plan",
+      "calendario",
+      "suscripciones",
+      "conectar-ia"
+    ]
+  },
+  "flujos": [
+    {
+      "flujo": "registro",
+      "veredicto": "FALLA",
+      "detalle": "no apareció: saludo del panel tras confirmar el correo",
+      "capturas": [
+        "capturas/01-registro-formulario.png",
+        "capturas/02-registro-cuenta-creada.png",
+        "capturas/03-registro-fallo.png"
+      ],
+      "ms": 32177
+    },
+    {
+      "flujo": "login",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/04-login-panel.png"
+      ],
+      "ms": 3784
+    },
+    {
+      "flujo": "agregar-deuda",
+      "veredicto": "FALLA",
+      "detalle": "locator.click: Timeout 30000ms exceeded.",
+      "capturas": [
+        "capturas/05-agregar-deuda-fallo.png"
+      ],
+      "ms": 30927
+    },
+    {
+      "flujo": "plan",
+      "veredicto": "NO CORRIÓ",
+      "detalle": "dependía de un flujo que falló",
+      "capturas": [],
+      "ms": 0
+    },
+    {
+      "flujo": "calendario",
+      "veredicto": "NO CORRIÓ",
+      "detalle": "dependía de un flujo que falló",
+      "capturas": [],
+      "ms": 0
+    },
+    {
+      "flujo": "suscripciones",
+      "veredicto": "FALLA",
+      "detalle": "locator.click: Timeout 30000ms exceeded.",
+      "capturas": [
+        "capturas/06-suscripciones-fallo.png"
+      ],
+      "ms": 30934
+    },
+    {
+      "flujo": "conectar-ia",
+      "veredicto": "FALLA",
+      "detalle": "no apareció: encabezado «KoreX con tu IA»",
+      "capturas": [
+        "capturas/07-conectar-ia-fallo.png"
+      ],
+      "ms": 20931
+    },
+    {
+      "flujo": "borrar-cuenta",
+      "veredicto": "PASA",
+      "detalle": "",
+      "capturas": [
+        "capturas/08-borrar-cuenta-aviso.png",
+        "capturas/09-borrar-cuenta-confirmar.png",
+        "capturas/10-borrar-cuenta-borrada.png",
+        "capturas/11-borrar-cuenta-reingreso-rechazado.png"
+      ],
+      "ms": 9959
+    }
+  ]
+}

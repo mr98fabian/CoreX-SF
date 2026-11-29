@@ -16,6 +16,8 @@ const BASE = process.env.QA_BASE_URL || 'https://korexf.com';
 const CANARIO = typeof args.canario === 'string' ? args.canario : null;
 const REGRESION = Boolean(args.regresion);
 const OFICIAL = !CANARIO;
+// QA_SOLO_TESTID=1: sin respaldo por texto, para probar que el deploy trae los data-testid (misión 32).
+const SOLO_TESTID = Boolean(process.env.QA_SOLO_TESTID);
 const QA = new URL('.', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 
 // Una corrida a la vez (la diaria y la del vigía podrían coincidir): comparten el usuario de relevo.
@@ -42,6 +44,15 @@ const resultados = Object.fromEntries(FLUJOS.map((f) => [f, { flujo: f, veredict
 const capturas = [];
 let nCaptura = 0;
 
+/**
+ * Localizador estable: el data-testid primero (lista en qa/testids.json); el texto o el rol solo
+ * como respaldo, para que un cambio de copy no rompa la sonda (misión 32).
+ */
+function tid(scope, id, respaldo) {
+  const l = scope.getByTestId(id);
+  return (SOLO_TESTID || !respaldo ? l : l.or(respaldo)).first();
+}
+
 const nuevaClave = () => 'Qa-' + randomBytes(6).toString('base64url') + '7!a';
 const browser = await chromium.launch();
 
@@ -52,7 +63,10 @@ async function contexto() {
   page.on('response', (r) => { if (r.status() >= 500) page.qaErrores.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('pageerror', (e) => page.qaErrores.push(`JS: ${e.message.slice(0, 120)}`));
   // El asistente de bienvenida tapa la pantalla en cada entrada nueva: se omite como haría el usuario.
-  await page.addLocatorHandler(page.getByText('Omitir por ahora'), async (l) => { await l.click(); });
+  // Preview protegida de Vercel: el enlace de acceso temporal deja la cookie en este contexto.
+  // El token va solo por variable de entorno, nunca en el repo.
+  if (process.env.QA_VERCEL_SHARE) await page.goto(`${BASE}/?_vercel_share=${process.env.QA_VERCEL_SHARE}`);
+  await page.addLocatorHandler(tid(page, 'onboarding-skip', page.getByText('Omitir por ahora')), async (l) => { await l.click(); });
   return { ctx, page };
 }
 
@@ -97,26 +111,32 @@ async function registrar(page, flujoNombre, nombre) {
   const buzon = await crearBuzon();
   const cuenta = { email: buzon.address, clave: nuevaClave(), buzon };
   await page.goto(`${BASE}/login`);
-  await page.getByRole('button', { name: 'Crear cuenta' }).first().click();
+  await tid(page, 'auth-tab-signup', page.getByRole('button', { name: 'Crear cuenta' })).click();
   await page.locator('#fullName').fill(nombre);
   await page.locator('#email').fill(cuenta.email);
   await page.locator('#confirmEmail').fill(cuenta.email);
   await page.locator('#password').fill(cuenta.clave);
   await page.locator('#confirmPassword').fill(cuenta.clave);
-  const terminos = page.getByRole('checkbox').first();
+  const terminos = tid(page, 'signup-terms', page.getByRole('checkbox'));
   await terminos.click({ force: true });
   if (!(await terminos.isChecked())) await page.getByText('Acepto los').first().click();
   if (flujoNombre === 'registro') await foto(page, flujoNombre, 'formulario');
-  await page.locator('form').getByRole('button', { name: 'Crear cuenta' }).click();
-  const alerta = page.locator('[role=alert], .text-red-400, .text-kx-debt').filter({ hasText: /.+/ });
+  await tid(page, 'login-submit', page.locator('form').getByRole('button', { name: 'Crear cuenta' })).click();
+  const alerta = (SOLO_TESTID ? page.getByTestId('auth-error') : page.getByTestId('auth-error').or(page.locator('[role=alert], .text-red-400, .text-kx-debt'))).filter({ hasText: /.+/ });
   await Promise.race([
-    page.getByRole('heading', { name: /^¡?Cuenta creada[.!]?$/ }).waitFor({ timeout: 30_000 }),
+    tid(page, 'signup-success', page.getByRole('heading', { name: /^¡?Cuenta creada[.!]?$/ })).waitFor({ timeout: 30_000 }),
     alerta.first().waitFor({ timeout: 30_000 }).then(async () => { throw new Error('el registro mostró: ' + (await alerta.first().innerText()).slice(0, 140)); }),
   ]);
   if (flujoNombre === 'registro') await foto(page, flujoNombre, 'cuenta-creada');
   const { enlace } = await esperarEnlace(buzon);
   await page.goto(enlace);
   await page.waitForURL('**/dashboard**', { timeout: 30_000 });
+  // Contra una preview, Supabase devuelve el enlace al Site URL (la preview no está en sus Redirect
+  // URLs): la cuenta ya quedó confirmada, así que se entra en BASE con la misma clave.
+  if (new URL(page.url()).origin !== new URL(BASE).origin) {
+    await entrar(page, cuenta);
+    await page.waitForURL('**/dashboard**', { timeout: 30_000 });
+  }
   return cuenta;
 }
 
@@ -124,13 +144,13 @@ async function entrar(page, cuenta) {
   await page.goto(`${BASE}/login`);
   await page.locator('#email').fill(cuenta.email);
   await page.locator('#password').fill(cuenta.clave);
-  await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click();
+  await tid(page, 'login-submit', page.locator('form').getByRole('button', { name: 'Iniciar sesión' })).click();
 }
 
 async function borrarCuentaUI(page, cuenta, flujoNombre) {
   const shot = flujoNombre === 'borrar-cuenta';
   await page.goto(`${BASE}/dashboard/settings/cuenta`);
-  await page.getByRole('button', { name: 'Eliminar mi cuenta' }).click();
+  await tid(page, 'delete-start', page.getByRole('button', { name: 'Eliminar mi cuenta' })).click();
   if (shot) await foto(page, flujoNombre, 'aviso');
   await page.getByTestId('delete-continue').click();
   await page.getByTestId('delete-secret').fill(cuenta.clave);
@@ -155,7 +175,7 @@ if (CANARIO && relevo) {
   Object.assign(resultados.registro, { veredicto: 'OMITIDO', detalle: 'el canario entra con el usuario de relevo' });
 } else await flujo('registro', async () => {
   cuentaA = await registrar(p, 'registro', 'QA Desechable');
-  await espera('registro', 'saludo del panel tras confirmar el correo', p.getByText('Hola, QA'));
+  await espera('registro', 'saludo del panel tras confirmar el correo', tid(p, 'home-greeting', p.getByText('Hola, QA')).filter({ hasText: 'Hola, QA' }));
   await foto(p, 'registro', 'panel');
 }, p);
 
@@ -164,7 +184,7 @@ if (cuentaA) {
   await flujo('login', async () => {
     await entrar(segunda.page, cuentaA);
     await segunda.page.waitForURL('**/dashboard**', { timeout: 30_000 });
-    await espera('login', 'panel con el nombre de la cuenta', segunda.page.getByText('Hola, QA'));
+    await espera('login', 'panel con el nombre de la cuenta', tid(segunda.page, 'home-greeting', segunda.page.getByText('Hola, QA')).filter({ hasText: 'Hola, QA' }));
     await foto(segunda.page, 'login', 'panel');
   }, segunda.page);
   await segunda.ctx.close();
@@ -175,60 +195,61 @@ if (cuentaA) {
     ? (Object.assign(resultados['agregar-deuda'], { veredicto: 'OMITIDO', detalle: 'el canario usa la deuda del usuario de relevo' }), true)
     : await flujo('agregar-deuda', async () => {
     await p.goto(`${BASE}/dashboard/accounts/manage`);
-    await p.getByRole('button', { name: 'Agregar Cuenta' }).click();
-    const d = p.getByRole('dialog');
-    await d.getByLabel('Nombre de Cuenta').fill('QA Tarjeta Prueba');
-    await d.getByPlaceholder('0.00').first().fill('1500');
-    await d.getByPlaceholder('24.99').fill('24.99');
-    await d.getByPlaceholder('5,000').fill('5000');
-    await d.getByLabel('Día de Corte').fill('15');
-    await d.getByLabel('Día de Pago (opcional)').fill('5');
+    await tid(p, 'add-account-open', p.getByRole('button', { name: 'Agregar Cuenta' })).click();
+    const d = tid(p, 'account-dialog', p.getByRole('dialog'));
+    await tid(d, 'account-name', d.getByLabel('Nombre de Cuenta')).fill('QA Tarjeta Prueba');
+    await tid(d, 'account-balance', d.getByPlaceholder('0.00')).fill('1500');
+    await tid(d, 'account-apr', d.getByPlaceholder('24.99')).fill('24.99');
+    await tid(d, 'account-limit', d.getByPlaceholder('5,000')).fill('5000');
+    await tid(d, 'account-cut-day', d.getByLabel('Día de Corte')).fill('15');
+    await tid(d, 'due-day-input', d.getByLabel('Día de Pago (opcional)')).fill('5');
     await foto(p, 'agregar-deuda', 'formulario');
-    await d.getByRole('button', { name: 'Verificar y Conectar' }).click();
+    await tid(d, 'account-submit', d.getByRole('button', { name: 'Verificar y Conectar' })).click();
     await d.waitFor({ state: 'hidden', timeout: 20_000 }).catch(() => {});
-    await espera('agregar-deuda', 'la deuda «QA Tarjeta Prueba» en la lista de pasivos', p.getByText('QA Tarjeta Prueba'));
+    // El nombre de la deuda es dato del usuario, no copy: se busca dentro de la sección de pasivos.
+    await espera('agregar-deuda', 'la deuda «QA Tarjeta Prueba» en la lista de pasivos', tid(p, 'accounts-debts', p.locator('body')).getByText('QA Tarjeta Prueba'));
     await foto(p, 'agregar-deuda', 'lista');
   }, p);
 
   if (deudaOk) {
     await flujo('plan', async () => {
       await p.goto(`${BASE}/dashboard/action-plan`);
-      await espera('plan', 'encabezado «Plan de ataque»', p.getByRole('heading', { name: 'Plan de ataque' }));
-      await espera('plan', 'la deuda «QA Tarjeta Prueba» dentro del plan', p.getByRole('main').getByText('QA Tarjeta Prueba'));
+      await espera('plan', 'encabezado «Plan de ataque»', tid(p, 'plan-heading', p.getByRole('heading', { name: 'Plan de ataque' })));
+      await espera('plan', 'la deuda «QA Tarjeta Prueba» dentro del plan', tid(p, 'plan-page', p.getByRole('main')).getByText('QA Tarjeta Prueba'));
       await foto(p, 'plan', 'plan');
     }, p);
 
     await flujo('calendario', async () => {
       await p.goto(`${BASE}/dashboard/calendar`);
-      await espera('calendario', 'encabezado «Tu calendario de deuda»', p.getByRole('heading', { name: 'Tu calendario de deuda' }));
-      await espera('calendario', 'el saldo del mes «al cierre del mes (estimado)»', p.getByText('al cierre del mes (estimado)'));
-      if (await p.getByText('Todo en verde').isVisible()) throw new Error('el calendario dice «Todo en verde» con una deuda registrada');
+      await espera('calendario', 'encabezado «Tu calendario de deuda»', tid(p, 'calendar-heading', p.getByRole('heading', { name: 'Tu calendario de deuda' })));
+      await espera('calendario', 'el saldo del mes «al cierre del mes (estimado)»', tid(p, 'calendar-month-balance', p.getByText('al cierre del mes (estimado)')));
+      if (await tid(p, 'calendar-all-green', p.getByText('Todo en verde')).isVisible()) throw new Error('el calendario dice «Todo en verde» con una deuda registrada');
       await foto(p, 'calendario', 'calendario');
     }, p);
   }
 
   await flujo('suscripciones', async () => {
     await p.goto(`${BASE}/dashboard/subscriptions`);
-    await p.getByRole('button', { name: 'Agregar suscripción' }).click();
-    const d = p.getByRole('dialog');
-    await d.getByLabel('Nombre').fill('QA Streaming');
-    await d.getByLabel('Monto').fill('9.99');
+    await tid(p, 'subscription-add', p.getByRole('button', { name: 'Agregar suscripción' })).click();
+    const d = tid(p, 'subscription-dialog', p.getByRole('dialog'));
+    await tid(d, 'subscription-name', d.getByLabel('Nombre')).fill('QA Streaming');
+    await tid(d, 'subscription-amount', d.getByLabel('Monto')).fill('9.99');
     const prox = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
-    await d.getByLabel('Próximo cobro').fill(prox);
+    await tid(d, 'subscription-next', d.getByLabel('Próximo cobro')).fill(prox);
     await foto(p, 'suscripciones', 'formulario');
-    await d.getByRole('button', { name: 'Guardar' }).click();
-    await espera('suscripciones', 'la suscripción «QA Streaming» en Próximos cobros', p.getByRole('main').getByText('QA Streaming'));
+    await tid(d, 'subscription-save', d.getByRole('button', { name: 'Guardar' })).click();
+    await espera('suscripciones', 'la suscripción «QA Streaming» en Próximos cobros', tid(p, 'subscriptions-list', p.getByRole('main')).getByText('QA Streaming'));
     await foto(p, 'suscripciones', 'lista');
   }, p);
 
   await flujo('conectar-ia', async () => {
     await p.goto(`${BASE}/dashboard/settings/ia`);
-    await espera('conectar-ia', 'encabezado «KoreX con tu IA»', p.getByRole('heading', { name: 'KoreX con tu IA' }));
+    await espera('conectar-ia', 'encabezado «KoreX con tu IA»', tid(p, 'ai-heading', p.getByRole('heading', { name: 'KoreX con tu IA' })));
     await foto(p, 'conectar-ia', 'guia');
     // Plan gratis: la conexión real exige pagar (prohibido al equipo QA). Se prueba la puerta hasta los planes.
-    await p.getByRole('link', { name: 'Ver planes' }).click();
+    await tid(p, 'ai-see-plans', p.getByRole('link', { name: 'Ver planes' })).click();
     await p.waitForURL('**/settings/plans', { timeout: 20_000 });
-    await espera('conectar-ia', 'precios en la página de planes', p.getByRole('main').getByText(/\$\s?\d/));
+    await espera('conectar-ia', 'precios en la página de planes', tid(p, 'plans-price', p.getByRole('main').getByText(/\$\s?\d/)).filter({ hasText: /\$\s?\d/ }));
     await foto(p, 'conectar-ia', 'planes');
   }, p);
 }
@@ -255,7 +276,7 @@ if (CANARIO) { // el canario prueba la guardia, no el borrado: no gasta el usuar
     await espera('borrar-cuenta', 'login tras borrar', borrar.page.locator('#email'));
     await foto(borrar.page, 'borrar-cuenta', 'borrada');
     await entrar(borrar.page, cuentaB); // la cuenta ya no debe existir
-    await espera('borrar-cuenta', 'rechazo «Correo o contraseña incorrectos» al reentrar', borrar.page.getByText('Correo o contraseña incorrectos'));
+    await espera('borrar-cuenta', 'rechazo «Correo o contraseña incorrectos» al reentrar', tid(borrar.page, 'auth-error', borrar.page.getByText('Correo o contraseña incorrectos')));
     await foto(borrar.page, 'borrar-cuenta', 'reingreso-rechazado');
     cuentaB.borrada = true;
   }, borrar.page);
@@ -285,7 +306,7 @@ if (REGRESION) {
   regresion = { base: ultima ? `${ultima.commit} (${ultima.fecha})` : 'sin corrida verde previa', rotos: [] };
   if (ultima) regresion.rotos = lista.filter((r) => !['PASA', 'OMITIDO'].includes(r.veredicto) && ultima.flujos.includes(r.flujo)).map((r) => r.flujo);
 }
-const datos = { fecha: ahora.toISOString(), base: BASE, commit, canario: CANARIO, verde, limpieza, regresion, flujos: lista };
+const datos = { fecha: ahora.toISOString(), base: BASE, soloTestid: SOLO_TESTID, commit, canario: CANARIO, verde, limpieza, regresion, flujos: lista };
 writeFileSync(`${carpeta}/resultado.json`, JSON.stringify(datos, null, 2));
 await hojaDeContacto(browser, carpeta, capturas, resultados);
 escribirReporte(carpeta, datos);

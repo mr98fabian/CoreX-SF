@@ -1365,6 +1365,7 @@ export function OnboardingWizard({ onComplete, onSkip }: OnboardingWizardProps) 
                     {onSkip && currentStep < 6 && (
                         <button
                             onClick={onSkip}
+                            data-testid="onboarding-skip"
                             className="w-full mt-3 text-xs text-kx-ink3 hover:text-kx-ink2 transition-colors text-center"
                         >
                             {language === 'es' ? 'Omitir por ahora →' : 'Skip for now →'}
