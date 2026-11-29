@@ -97,7 +97,18 @@ verify: OK
 
 ### `git merge-tree` contra main
 
-Ver el commit del Reporte; resultado pegado abajo.
+```
+$ git merge-tree --write-tree origin/main chore/limpieza-cola
+8dd1752b3730dbfb3a75a2a9527e706f5a93814d
+exit=0
+```
+
+Sin conflictos (la rama sale de `origin/main` = `e0e818a` y solo toca `misiones/`).
+
+### Commits de la misión
+
+1. `docs(misiones): misión 28, cola reconciliada con main (18 filas completadas con su merge)`: cola + este archivo.
+2. `docs(misiones): Reporte de la misión 28, en-auditoria`: evidencia de `merge-tree`.
 
 ### Pendientes de Mijo / Fabian
 
