@@ -1,0 +1,2 @@
+2026-11-28 17:38:48 -0600  GET verify -> HTTP 303  Location=https://korexf.com#…  type=signup  access_token=sí  error=-
+2026-11-28 17:38:48 -0600  login password mr98fabian+mx13e@gmail.com -> HTTP 200  access_token=sí  email_confirmed_at=2026-11-28T23:38:48.821656Z
