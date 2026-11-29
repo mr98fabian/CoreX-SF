@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import './recoveryLink'; // reads `type=recovery` from the hash before createClient clears it
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;

@@ -27,6 +27,7 @@ aprueba merges.
 | 20 | **Fix seguridad (H-01): apagar Plaid sin auth en producción** | en-auditoria | PRIORIDAD: por delante de cualquier feature; rama `fix/plaid-sin-auth`; archivo `misiones/2026-11-25-plaid-sin-auth.md`; nace de la misión 15 |
 | 19 | Rediseño «Cobre a la vista» — B: Composición (5 pantallas, ceremonia de $0, login, estados) | en-auditoria | Rama `feat/rediseno-composicion`; archivo `misiones/2026-11-25-rediseno-composicion.md`; pendientes de Fabian: prueba del papá y prueba de identidad; avance de Cuentas = fracción pagada (decidido 2026-11-25) |
 | 21 | Endurecimiento pre-lanzamiento (H-02, H-05, H-06) | en-auditoria | Rama `fix/endurecimiento-pre-lanzamiento`; archivo `misiones/2026-11-27-endurecimiento-pre-lanzamiento.md`; Mijo verifica los headers de korexf.com en producción tras el deploy |
+| 22 | Pantalla de nueva contraseña tras el enlace de reset (H-1 de la M13) | en-auditoria | Rama `feat/reset-password`; archivo `misiones/2026-11-28-pantalla-nueva-contrasena.md`; Redirect URLs de Supabase sin tocar |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran
