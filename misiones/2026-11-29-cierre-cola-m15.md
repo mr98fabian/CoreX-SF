@@ -70,8 +70,7 @@ cuáles se aceptan como riesgo hasta enero, verificando en el código lo que ya 
       ```
       cd backend
       railway link -p KoreX -e production -s CoreX-SF
-      railway variables --json | python -c "import json,sys; print('
-'.join(sorted(json.load(sys.stdin))))"
+      railway variables --json | python -c "import json,sys; print(*sorted(json.load(sys.stdin)), sep=chr(10))"
       ```
       Esperadas (leídas por el código en `backend/`, sin tests ni alembic): `ACCESS_CODE_HMAC_KEY ALLOWED_ORIGINS
       DATABASE_URL DEMO_MODE_ENABLED EMAIL_DRY_RUN EMAIL_FROM ENVIRONMENT FIREBASE_SERVICE_ACCOUNT_JSON FRONTEND_URL
@@ -91,7 +90,7 @@ cuáles se aceptan como riesgo hasta enero, verificando en el código lo que ya 
         `misiones/2026-11-25-auditoria-seguridad.md`, `misiones/2026-11-29-cierre-cola-m15.md`, `misiones/cola.md`.
         Solo `misiones/`; cero código de la app.
   - [x] Migraciones → sin migraciones; `alembic-heads OK`.
-  - [x] Sin secretos → grep de `sk_live|sk_test|whsec_|PRIVATE KEY|eyJ` sobre el diff: vacío. Ningún valor de variable.
+  - [x] Sin secretos → grep de `sk_live|sk_test|whsec_|PRIVATE KEY|eyJ` sobre el diff: solo casa esta misma línea (el patrón escrito), ningún valor. Ningún valor de variable.
   - [x] Puerta compartida → criterio 11.
 - **Desviaciones o dudas:**
   - Ninguna verificación mostró algo marcado como arreglado que no lo esté.
