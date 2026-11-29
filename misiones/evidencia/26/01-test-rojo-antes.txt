@@ -1,0 +1,11 @@
+ ❯ src/features/auth/demoLogin.test.tsx (3 tests | 2 failed) 35ms
+     × after leaving a demo the app started in, a real SIGNED_IN reaches the context 10ms
+     × entering the demo drops the Supabase listener; leaving it subscribes again 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/features/auth/demoLogin.test.tsx > AuthProvider: demo → real sign-in in one run > after leaving a demo the app started in, a real SIGNED_IN reaches the context
+AssertionError: expected null not to be null
+ ❯ src/features/auth/demoLogin.test.tsx:74:32
+ FAIL  src/features/auth/demoLogin.test.tsx > AuthProvider: demo → real sign-in in one run > entering the demo drops the Supabase listener; leaving it subscribes again
+AssertionError: expected +0 to be 1 // Object.is equality
+ ❯ src/features/auth/demoLogin.test.tsx:87:32
+      Tests  2 failed | 1 passed (3)
