@@ -55,6 +55,8 @@ Fuera de alcance: subir el AAB a Play, regenerar capturas de la tienda y poner c
 | C5 | `01-push-de-prueba-recibido.png` + `03-notificacion-dumpsys.txt` + `fcm_send: ok` | ✅ |
 | C6 | `grep` de patrones de secreto en la evidencia y en este archivo → `0` | ✅ |
 
+`04-railway-push.log` se sube con `git add -f` (el `.gitignore` ignora `*.log`). Las IPs de cliente están sustituidas por `<ip>`; el resto es el log tal cual.
+
 `python scripts/verify.py` no se corrió porque la misión no cambia código: solo toca `misiones/` y ningún check de la puerta cubre esos archivos.
 
 ### Desviaciones y hallazgos
