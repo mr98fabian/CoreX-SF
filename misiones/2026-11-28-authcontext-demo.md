@@ -1,7 +1,7 @@
 # Misión 26 — Arreglar el login colgado tras salir de la demo (AuthContext)
 
-**Estado:** en-curso
-**Rama:** `fix/auth-demo-listen` (desde `origin/main` @ `5428c7d`)
+**Estado:** en-auditoria
+**Rama:** `fix/auth-demo-listen` (desde `origin/main` @ `5428c7d`, rebasada sobre `4486894` el 2026-11-29)
 **Origen:** hallazgo de la Misión 24, confirmado en la auditoría. Severidad media-alta: corta el embudo demo → registro.
 
 ## Contexto
@@ -36,4 +36,37 @@ Fuera de alcance: push (M24), landing (M25), AAB a Play y cambiar el comportamie
 
 ## Reporte
 
-_(pendiente)_
+### Commits
+
+| Hash | Qué hace |
+|------|----------|
+| `4b72895` | Criterios de aceptación ejecutables; estado `en-curso` |
+| `5c427e2` | `demoLogin.test.tsx` (3 tests), en rojo antes del fix |
+| `3f338b4` | `AuthContext.tsx`: el efecto de Supabase depende de `isDemo`; se vuelve a suscribir al salir de la demo y se desuscribe al entrar. Guarda `cancelled` para que un `getSession` tardío no pise la demo |
+| (este) | Reporte y estado `en-auditoria` |
+
+### Evidencia por criterio
+
+| # | Evidencia | Resultado |
+|---|-----------|-----------|
+| C1 | `evidencia/26/01-test-rojo-antes.txt`: 2 de 3 en rojo (`expected null not to be null` y `expected +0 to be 1`) | ✅ |
+| C2 | `02-tests-verde-despues.txt`: `Test Files 3 passed (3)`, `Tests 18 passed (18)` (demoLogin + recoveryAuth + resetPassword) | ✅ |
+| C3 | test `entering the demo drops the Supabase listener; leaving it subscribes again`, en verde | ✅ |
+| C4 | test `starts in demo synchronously, without touching Supabase`, en verde | ✅ |
+| C5 | `recoveryAuth.test.tsx` y `resetPassword.test.tsx` en verde (en el mismo `02-…txt`) | ✅ |
+| C6 | `03-verify.txt` (`python scripts/verify.py --force`, tras el rebase sobre `4486894`): pytest, alembic-heads, vitest, eslint y build `OK` | ✅ |
+| C7 | `04-arranca-en-demo.png` (la app arranca en demo) y `05-formulario-tras-salir-de-demo.png` (tras salir, formulario de login) | ⏳ **sin cerrar**: la captura no muestra el login real completado |
+
+### Desviaciones
+
+1. **C7 queda pendiente de Fabian.** Cerrarlo exige escribir la contraseña de una cuenta real de producción en el emulador, y eso no lo hace Claude. La captura 05 se renombró (antes `05-login-real-sin-reinicio.png`) porque su nombre prometía más de lo que muestra. El mecanismo lo cubren C2 y C3.
+2. **Rebase sobre `origin/main` (`4486894`, M29).** Hubo un conflicto en `misiones/cola.md`: se conservaron las filas de main y se añadió la fila 26.
+3. `frontend/android/*.gradle` tenía cambios de fin de línea del `cap sync` de la sesión anterior. Se descartaron y no se commitearon.
+
+### Archivos tocados
+
+`frontend/src/features/auth/AuthContext.tsx`, `frontend/src/features/auth/demoLogin.test.tsx`, este archivo, `misiones/cola.md` y `misiones/evidencia/26/`. Nada fuera de alcance.
+
+### Pendientes de Fabian
+
+- C7: en el AVD con el APK del fix, Probar demo → salir → iniciar sesión con la cuenta de prueba, sin reiniciar. Debe entrar al dashboard.
