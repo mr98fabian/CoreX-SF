@@ -2,7 +2,8 @@
  * Landing (Fase 6) in unison with the app: same tokens, stripe, fonts and data
  * rules. Sober hero with THE CALENDAR as the public demo (example data,
  * labeled), the plan table from the same source as the app (server limits +
- * billing prices), the founder story and a sourced competitor comparison.
+ * billing prices) and the founder story. KoreX stands on its own: no
+ * comparisons with other programs (decided 2026-11-14).
  * Wide on desktop, one column on mobile.
  */
 import { useMemo, useState } from 'react';
@@ -70,7 +71,7 @@ export default function KxLanding() {
 
     const facts = [
         { t: es ? `${ANNUAL_PRICE} dólares al año ${taxNote(true)}` : `${ANNUAL_PRICE} dollars a year ${taxNote(false)}`, d: es ? `Precio publicado abajo. Empiezas gratis, con ${TRIAL_DAYS} días de prueba, y cancelas cuando quieras.` : `Price listed below. Start free, with a ${TRIAL_DAYS}-day trial, cancel anytime.` },
-        { t: es ? '$0 en cada corte' : '$0 at every statement', d: es ? 'Método avalancha: primero la deuda de interés más alto, sin dejar saldo que cobre interés al cierre.' : 'Avalanche method: highest interest first, leaving no balance to accrue interest at closing.' },
+        { t: es ? 'Apunta a $0 en cada corte' : 'Aiming for $0 at every statement', d: es ? 'Método avalancha: primero la deuda de interés más alto, y el cierre a $0 siempre que el efectivo del mes lo cubra.' : "Avalanche method: highest interest first, and a $0 closing whenever the month's cash covers it." },
         { t: es ? 'Hecho en español' : 'Built in Spanish', d: es ? 'Pensado en español desde el primer día, no traducido después.' : 'Designed in Spanish from day one, not translated later.' },
         { t: es ? 'Funciona con tu IA' : 'Works with your AI', d: es ? 'Conecta tu asistente de IA para que registre pagos y te explique tu plan.' : 'Connect your AI assistant to log payments and explain your plan.' },
     ];
@@ -188,14 +189,14 @@ export default function KxLanding() {
                         <p className="kx-label">{es ? 'Planes' : 'Plans'}</p>
                         <h2 className="mt-3 font-editorial text-[34px] font-[400] leading-tight text-kx-ink">{es ? 'Empieza gratis. Conecta tu IA cuando pagues.' : 'Start free. Connect your AI when you pay.'}</h2>
                         <p className="mt-3 text-sm leading-relaxed text-kx-ink2">
-                            {es ? 'El plan anual equivale a 2 meses gratis. Cancela cuando quieras.' : 'The annual plan equals 2 months free. Cancel anytime.'}
+                            {es ? 'Un solo pago al año. Cancela cuando quieras.' : 'One payment a year. Cancel anytime.'}
                         </p>
                     </div>
                     <PlanCards onChoose={() => navigate('/login')} ctaLabel={(p) => (es ? `Empezar con ${p.name}` : `Start with ${p.name}`)} />
                 </div>
             </section>
 
-            {/* Founder story + sourced comparison */}
+            {/* Founder story */}
             <section className="mx-auto max-w-3xl px-5 pb-20">
                 <p className="kx-label">{es ? 'Nuestra historia' : 'Our story'}</p>
                 <p className="mt-4 font-editorial text-[24px] font-[400] leading-snug text-kx-ink">
@@ -205,11 +206,6 @@ export default function KxLanding() {
                 <p className="mt-3 text-[15px] leading-relaxed text-kx-ink2">
                     {es ? 'Sin gurús ni programas de miles de dólares: los trucos que usan los que saben de dinero, a un precio justo.'
                         : 'No gurus, no thousand-dollar programs: the tricks people who know money use, at a fair price.'}
-                </p>
-                <p className="mt-6 rounded-2xl border border-kx-line bg-kx-surface p-4 text-sm text-kx-ink2">
-                    {es ? 'United First Financial cobraba ' : 'United First Financial charged '}<b className="kx-num text-kx-ink">$3,500</b>
-                    {es ? ' por su programa (plan de agente, octubre de 2019). KoreX: ' : ' for its program (agent plan, October 2019). KoreX: '}
-                    <b className="kx-num text-kx-ink">${ANNUAL_PRICE}</b>{es ? ` al año ${taxNote(true)}, con ${TRIAL_DAYS} días gratis.` : ` a year ${taxNote(false)}, with a ${TRIAL_DAYS}-day free trial.`}
                 </p>
             </section>
 
