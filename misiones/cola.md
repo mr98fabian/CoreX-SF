@@ -30,7 +30,7 @@ aprueba merges.
 | 21 | Endurecimiento pre-lanzamiento (H-02, H-05, H-06) | en-auditoria | Rama `fix/endurecimiento-pre-lanzamiento`; archivo `misiones/2026-11-27-endurecimiento-pre-lanzamiento.md`; Mijo verifica los headers de korexf.com en producción tras el deploy |
 | 22 | Pantalla de nueva contraseña tras el enlace de reset (H-1 de la M13) | en-auditoria | Rama `feat/reset-password`; archivo `misiones/2026-11-28-pantalla-nueva-contrasena.md`; Redirect URLs de Supabase sin tocar |
 | 23 | Build 1.0.9: H-04 (Capacitor) + H-12 (APK) y prueba en teléfono físico | en-auditoria | Rama `release/1.0.9`; archivo `misiones/2026-11-28-build-1-0-9.md`; versión ya en main (1.0.9/vc10); AAB/APK fuera del repo; smoke test en emulador (API 36.1); push sin verificar: producción con `/api/push/config` = enabled:false; subida a Play pendiente (falta cuenta de servicio) |
-| 24 | Cierre de la prueba de push (FIREBASE_SERVICE_ACCOUNT_JSON + token en 1.0.9) | en-curso | Rama `verificacion/push-1-0-9`; archivo `misiones/2026-11-28-cierre-push.md`; sin cambios de código |
+| 24 | Cierre de la prueba de push (FIREBASE_SERVICE_ACCOUNT_JSON + token en 1.0.9) | en-auditoria | Rama `verificacion/push-1-0-9`; archivo `misiones/2026-11-28-cierre-push.md`; sin cambios de código; gate cumplido (token + push de prueba); la variable ya estaba en Railway, el false venía de la demo; bug AuthContext.tsx:72 reportado |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran
