@@ -1,0 +1,7 @@
+01  Debes ≈ $18,400. Y un plan para salir.  ← base/02-inicio.png
+02  Hoy sabes exactamente qué pagar: $795.  ← base/07-mision-del-dia.png
+03  Cada corte, en su fecha. Sin sorpresas.  ← base/03-calendario.png
+04  Ataca la deuda cara primero. Sin pensar.  ← base/04-plan.png
+05  Todas tus deudas en una sola vista.  ← base/05-cuentas.png
+06  Tus suscripciones, bajo control.  ← base/06-suscripciones.png
+07  Hoy: $795. Mañana: más cerca de $0.  ← base/01-apertura.png
