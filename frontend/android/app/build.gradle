@@ -46,7 +46,7 @@ android {
             // APK must keep the SAME key or Android forces an uninstall. The Play bundle
             // (./gradlew bundleRelease -PplayUpload) is signed with the upload key instead.
             signingConfig playUpload ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
+            minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
