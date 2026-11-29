@@ -63,7 +63,7 @@ export default function IAGuidePage() {
     return (
         <div className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
             <div className="mx-auto max-w-xl space-y-6 px-5 pt-6">
-                <BankHeader title={es ? 'KoreX con tu IA' : 'KoreX with your AI'} greeting={es ? 'usa la app con tu IA' : 'use the app with your AI'} />
+                <BankHeader title={es ? 'KoreX con tu IA' : 'KoreX with your AI'} greeting={es ? 'usa la app con tu IA' : 'use the app with your AI'} titleTestId="ai-heading" />
                 <AmberRule />
 
                 {loading && <div className="h-40 animate-pulse rounded-[20px] bg-kx-surface" aria-busy="true" data-testid="ia-loading" />}
@@ -80,7 +80,7 @@ export default function IAGuidePage() {
                                 ))}
                             </ul>
                         </Section>
-                        <Link to="/dashboard/settings/plans" className="kx-press block rounded-2xl bg-kx-amber py-3.5 text-center text-[15px] font-bold text-kx-on-amber">
+                        <Link to="/dashboard/settings/plans" data-testid="ai-see-plans" className="kx-press block rounded-2xl bg-kx-amber py-3.5 text-center text-[15px] font-bold text-kx-on-amber">
                             {es ? 'Ver planes' : 'See plans'}
                         </Link>
                     </div>

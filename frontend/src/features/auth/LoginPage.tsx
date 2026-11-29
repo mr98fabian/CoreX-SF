@@ -321,7 +321,7 @@ export default function LoginPage() {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" className="animate-check-draw" />
                             </svg>
                         </div>
-                        <h2 className="text-2xl font-bold text-kx-ink mb-2">{c.createdTitle}</h2>
+                        <h2 data-testid="signup-success" className="text-2xl font-bold text-kx-ink mb-2">{c.createdTitle}</h2>
                         <p className="text-kx-ink2 mb-2">
                             {c.createdSent}
                         </p>
@@ -394,6 +394,7 @@ export default function LoginPage() {
                                     key={tab}
                                     type="button"
                                     onClick={() => switchView(tab)}
+                                    data-testid={tab === 'signin' ? 'auth-tab-signin' : 'auth-tab-signup'}
                                     className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors duration-300 ${view === tab
  ? 'bg-kx-surface2 text-kx-ink'
  : 'text-kx-ink2 hover:text-kx-ink'
@@ -430,7 +431,7 @@ export default function LoginPage() {
                         </div>
                     )}
                     {error && (
-                        <div className="mb-4 px-4 py-3 rounded-lg bg-[color-mix(in_srgb,var(--kx-debt)_10%,transparent)] border border-[color-mix(in_srgb,var(--kx-debt)_20%,transparent)] text-kx-debt text-sm animate-slide-in">
+                        <div data-testid="auth-error" className="mb-4 px-4 py-3 rounded-lg bg-[color-mix(in_srgb,var(--kx-debt)_10%,transparent)] border border-[color-mix(in_srgb,var(--kx-debt)_20%,transparent)] text-kx-debt text-sm animate-slide-in">
                             {error}
                         </div>
                     )}
@@ -556,6 +557,7 @@ export default function LoginPage() {
                                             type="checkbox"
                                             checked={acceptedTerms}
                                             onChange={(e) => { setAcceptedTerms(e.target.checked); clearFieldError('terms'); }}
+                                            data-testid="signup-terms"
                                             className="sr-only peer"
                                         />
                                         <div className={`w-5 h-5 rounded-md border-2 transition-all duration-200
