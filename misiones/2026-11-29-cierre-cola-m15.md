@@ -63,24 +63,32 @@ cuáles se aceptan como riesgo hasta enero, verificando en el código lo que ya 
      Nada de esto se ve desde el repo salvo: H-08 (M13 dejó Resend + 100 correos/h) y H-13 (el código sigue
      aceptando la variable vacía: `routers/google_play.py:256`).
   9. H-03, H-09, H-10, H-11, H-14: riesgo aceptado el 2026-11-27, revisión en enero de 2027 (misma anotación).
-  10. Railway: **CLI con sesión** (`railway 4.30.3`, `railway whoami` → logueado). `railway list --json` → proyecto
-      `KoreX`, entorno `production`, un servicio `CoreX-SF` (coincide con lo esperado: un solo servicio backend).
-      El listado de **nombres** de variables no se ejecutó: el clasificador de permisos de esta sesión denegó
-      `railway link` + `railway variables`, y no se rodeó. Comandos exactos para Fabian (imprimen solo nombres):
+  10. Railway (inventario hecho el 2026-11-29 con permiso de Fabian, **solo nombres**): CLI `railway 4.30.3` con
+      sesión; proyecto `KoreX`, entorno `production`, un único servicio `CoreX-SF`. `railway variables --json`
+      filtrado a claves → 31 nombres: `ACCESS_CODE_HMAC_KEY DATABASE_URL EMAIL_FROM FIREBASE_SERVICE_ACCOUNT_JSON
+      FRONTEND_URL GOOGLE_PLAY_PACKAGE_NAME GOOGLE_PLAY_PRODUCT_ID GOOGLE_PLAY_SERVICE_ACCOUNT_JSON GOOGLE_RTDN_AUDIENCE
+      MCP_REMOTE_ENABLED OWNER_USER_ID PLAID_CLIENT_ID PLAID_SECRET RESEND_API_KEY STRIPE_PRICE_FREEDOM_ANNUAL
+      STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY SUPABASE_URL` + 11
+      `RAILWAY_*` que pone la plataforma.
+      Contra lo que lee el código:
+      - **Falta `GOOGLE_RTDN_SERVICE_ACCOUNT` → H-13 NO está arreglado en producción.** `/api/google-play/rtdn`
+        acepta cualquier JWT OIDC de Google con nuestra audiencia. No se arregla aquí: hay que crear la variable en
+        Railway (el email de la cuenta de servicio de la suscripción push de Pub/Sub de RTDN), o abrir una misión de
+        código para volverla obligatoria.
+      - Faltan y caen en un valor por defecto correcto: `ENVIRONMENT` (por defecto `production`: sin SQLite de
+        respaldo ni modo dev), `OAUTH_ISSUER_URL`, `WEBAUTHN_ORIGINS`, `RATE_LIMIT_DEFAULT` (120/min),
+        `TRUSTED_PROXY_CIDRS` (rangos privados/CGNAT), `STRIPE_API_BASE/VERSION`, `STRIPE_MANAGE_URL`,
+        `EMAIL_DRY_RUN`, `VERCEL` (solo aplica en Vercel). `SUPABASE_JWT_SECRET` solo sirve para proyectos HS256
+        antiguos y `ACCESS_CODE_HMAC_KEY` sí está. `DEMO_MODE_ENABLED` vale `true` por defecto: la demo está activa
+        en producción, como se quiere («Probar demo»). `ALLOWED_ORIGINS` es una lista en `main.py`, no una variable.
+      - Sobran `PLAID_CLIENT_ID` y `PLAID_SECRET`: Plaid está apagado en código (M20, `PLAID_IN_APP_ENABLED =
+        False`, rutas en 404), así que no hay exposición. Se pueden borrar de Railway (decisión de Fabian).
+      Para repetirlo:
       ```
       cd backend
       railway link -p KoreX -e production -s CoreX-SF
       railway variables --json | python -c "import json,sys; print(*sorted(json.load(sys.stdin)), sep=chr(10))"
       ```
-      Esperadas (leídas por el código en `backend/`, sin tests ni alembic): `ACCESS_CODE_HMAC_KEY ALLOWED_ORIGINS
-      DATABASE_URL DEMO_MODE_ENABLED EMAIL_DRY_RUN EMAIL_FROM ENVIRONMENT FIREBASE_SERVICE_ACCOUNT_JSON FRONTEND_URL
-      GOOGLE_PLAY_PACKAGE_NAME GOOGLE_PLAY_PRODUCT_ID GOOGLE_PLAY_SERVICE_ACCOUNT_JSON GOOGLE_RTDN_AUDIENCE
-      GOOGLE_RTDN_SERVICE_ACCOUNT MCP_REMOTE_ENABLED OAUTH_ISSUER_URL OWNER_USER_ID RATE_LIMIT_DEFAULT RESEND_API_KEY
-      STRIPE_API_BASE STRIPE_API_VERSION STRIPE_MANAGE_URL STRIPE_PRICE_FREEDOM_ANNUAL STRIPE_SECRET_KEY
-      STRIPE_WEBHOOK_SECRET SUPABASE_ANON_KEY SUPABASE_JWT_SECRET SUPABASE_SERVICE_ROLE_KEY SUPABASE_URL
-      TRUSTED_PROXY_CIDRS WEBAUTHN_ORIGINS`. Varias son opcionales con valor por defecto (`RATE_LIMIT_DEFAULT`,
-      `TRUSTED_PROXY_CIDRS`, `STRIPE_API_*`, `EMAIL_DRY_RUN`). Deben faltar o estar apagadas en producción:
-      `PLAID_CLIENT_ID`/`PLAID_SECRET` (M20) y `DEMO_MODE_ENABLED`. Clave de H-13: `GOOGLE_RTDN_SERVICE_ACCOUNT`.
   11. `python scripts/verify.py --force` → `backend:pytest OK · backend:alembic-heads OK · frontend:vitest OK ·
       frontend:eslint OK · frontend:build OK · verify: OK` (exit 0). `--ci`/`--base` no existen en `verify.py` y
       no hay rama `master` (solo `main`): se usó la forma sin flags, con `--force` para saltar la caché.
@@ -93,10 +101,11 @@ cuáles se aceptan como riesgo hasta enero, verificando en el código lo que ya 
   - [x] Sin secretos → grep de `sk_live|sk_test|whsec_|PRIVATE KEY|eyJ` sobre el diff: solo casa esta misma línea (el patrón escrito), ningún valor. Ningún valor de variable.
   - [x] Puerta compartida → criterio 11.
 - **Desviaciones o dudas:**
-  - Ninguna verificación mostró algo marcado como arreglado que no lo esté.
+  - Ninguna verificación del código mostró algo marcado como arreglado que no lo esté. En producción, H-13 no
+    está arreglado: falta `GOOGLE_RTDN_SERVICE_ACCOUNT` en Railway (criterio 10).
   - H-13 está en la lista «arreglar antes del lanzamiento», pero en código la variable sigue siendo opcional. Si
     Fabian quiere que sea obligatoria (fallar cerrado sin ella), eso es una misión de código aparte.
   - La regla de la cola dice que solo Mijo marca `completada`; la fila 9 se marcó por la orden explícita de esta
     misión. Mijo la revisa en la auditoría.
-- **Pendiente de Fabian:** H-07 (interruptor HIBP), H-08 (límite de correos), H-13 (variable en Railway) y el
-  listado de nombres de Railway con los comandos del criterio 10.
+- **Pendiente de Fabian:** H-07 (interruptor HIBP), H-08 (límite de correos), H-13 (crear `GOOGLE_RTDN_SERVICE_ACCOUNT`
+  en Railway; confirmado que falta) y, si quiere, borrar `PLAID_CLIENT_ID`/`PLAID_SECRET`.
