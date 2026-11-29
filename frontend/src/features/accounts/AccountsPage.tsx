@@ -403,12 +403,12 @@ export default function AccountsPage() {
                                     <ArrowUpRight className="ml-1 h-3 w-3" />
                                 </Button>
                             ) : (
-                                <Button variant="default" className="font-bold tracking-wide">
+                                <Button variant="default" data-testid="add-account-open" className="font-bold tracking-wide">
                                     <Plus className="mr-2 h-4 w-4" strokeWidth={2} /> {t("accounts.addAccount")}
                                 </Button>
                             )}
                         </DialogTrigger>
-                        <DialogContent className="glass-panel sm:max-w-[450px] bg-kx-surface border-kx-line ">
+                        <DialogContent data-testid="account-dialog" className="glass-panel sm:max-w-[450px] bg-kx-surface border-kx-line ">
                             <DialogHeader>
                                 <DialogTitle className="text-2xl font-bold text-kx-ink ">{t("accounts.addManual")}</DialogTitle>
                                 <DialogDescription className="text-kx-ink3 ">
@@ -424,7 +424,7 @@ export default function AccountsPage() {
                                             <FormItem>
                                                 <FormLabel className="text-kx-paid font-semibold">{t("accounts.accountName")}</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder={t("accounts.accountNamePlaceholder")} {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-paid)_50%,transparent)] text-kx-ink h-11" />
+                                                    <Input data-testid="account-name" placeholder={t("accounts.accountNamePlaceholder")} {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-paid)_50%,transparent)] text-kx-ink h-11" />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -462,7 +462,7 @@ export default function AccountsPage() {
                                                     <FormControl>
                                                         <div className="relative">
                                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-kx-ink2 ">$</span>
-                                                            <Input type="number" placeholder="0.00" {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-paid)_50%,transparent)] text-kx-ink pl-7 h-11 font-mono" />
+                                                            <Input type="number" placeholder="0.00" data-testid="account-balance" {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-paid)_50%,transparent)] text-kx-ink pl-7 h-11 font-mono" />
                                                         </div>
                                                     </FormControl>
                                                     <FormMessage />
@@ -507,7 +507,7 @@ export default function AccountsPage() {
                                                             <FormLabel className="text-kx-debt font-semibold">{t("accounts.apr")}</FormLabel>
                                                             <FormControl>
                                                                 <div className="relative">
-                                                                    <Input type="number" step="0.01" placeholder="24.99" {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-debt)_50%,transparent)] text-kx-ink h-11 font-mono pr-8" />
+                                                                    <Input type="number" step="0.01" placeholder="24.99" data-testid="account-apr" {...field} className="bg-kx-surface border-kx-line focus:border-[color-mix(in_srgb,var(--kx-debt)_50%,transparent)] text-kx-ink h-11 font-mono pr-8" />
                                                                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-kx-ink2 ">%</span>
                                                                 </div>
                                                             </FormControl>
@@ -556,6 +556,7 @@ export default function AccountsPage() {
                                                                         type="number"
                                                                         step="100"
                                                                         placeholder="5,000"
+                                                                        data-testid="account-limit"
                                                                         {...field}
                                                                         className="bg-kx-surface border-kx-line focus:border-kx-line text-kx-ink pl-7 h-11 font-mono"
                                                                     />
@@ -639,7 +640,7 @@ export default function AccountsPage() {
                                                         <FormItem>
                                                             <FormLabel className="text-kx-ink2 ">{t("accounts.closingDay")}</FormLabel>
                                                             <FormControl>
-                                                                <Input type="number" min="1" max="31" placeholder="—" {...field} value={field.value ?? ''} className="bg-kx-surface border-kx-line text-kx-ink h-11" />
+                                                                <Input type="number" min="1" max="31" placeholder="—" data-testid="account-cut-day" {...field} value={field.value ?? ''} className="bg-kx-surface border-kx-line text-kx-ink h-11" />
                                                             </FormControl>
                                                             <FormMessage />
                                                         </FormItem>
@@ -662,7 +663,7 @@ export default function AccountsPage() {
                                         </>
                                     )}
                                     <DialogFooter className="pt-4">
-                                        <Button type="submit" disabled={isSubmitting} variant="premium" className="w-full h-12 text-lg">
+                                        <Button type="submit" disabled={isSubmitting} variant="premium" data-testid="account-submit" className="w-full h-12 text-lg">
                                             {isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : t("accounts.verifyConnect")}
                                         </Button>
                                     </DialogFooter>
@@ -792,7 +793,7 @@ export default function AccountsPage() {
             {/* Content Grid */}
             <div className="space-y-12">
                 {/* Liabilities */}
-                <div className="space-y-6 relative group">
+                <div className="space-y-6 relative group" data-testid="accounts-debts">
                     <div className="flex items-center gap-3 pb-2 border-b border-kx-line ">
                         <WidgetHelp helpKey="liabilitiesSection" />
                         <div className="p-2 bg-[color-mix(in_srgb,var(--kx-debt)_10%,transparent)] rounded-lg">

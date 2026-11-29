@@ -17,11 +17,12 @@ function sources(dir: string): string[] {
     });
 }
 
-// Líneas con un data-testid: el id puede ir literal (data-testid="x") o en una expresión
-// (data-testid={cond ? 'x' : 'y'}).
+// Líneas con un data-testid: el id puede ir literal (data-testid="x"), en una expresión
+// (data-testid={cond ? 'x' : 'y'}) o como prop de un componente kx que lo reenvía (testId="x",
+// titleTestId="x", greetingTestId="x").
 const testidLines = sources(SRC)
     .flatMap((f) => readFileSync(f, 'utf8').split('\n'))
-    .filter((l) => l.includes('data-testid'));
+    .filter((l) => /data-testid|[tT]estId=/.test(l));
 
 describe('data-testid de la sonda QA', () => {
     it('qa/testids.json no está vacío', () => {
