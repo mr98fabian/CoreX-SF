@@ -1,0 +1,7 @@
+01-apertura.png png,1080,1920
+02-inicio.png png,1080,1920
+03-calendario.png png,1080,1920
+04-plan.png png,1080,1920
+05-cuentas.png png,1080,1920
+06-suscripciones.png png,1080,1920
+07-mision-del-dia.png png,1080,1920
