@@ -72,11 +72,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(() => getDemoToken() !== DEMO_TOKEN);
     const [isRecovery, setIsRecovery] = useState(arrivedFromRecoveryLink);
 
+    // Supabase auth wiring, live only outside the demo: it re-runs when the user leaves the demo,
+    // so a real sign-in in the same run reaches the app (misión 26). The demo itself stays the
+    // synchronous fast path above, with no Supabase listener.
     useEffect(() => {
-        // Demo session already restored — skip Supabase auth wiring
-        if (getDemoToken() === DEMO_TOKEN) return;
+        if (isDemo) return;
+        let cancelled = false;
 
         supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+            if (cancelled) return;  // entered the demo before this resolved: don't clobber it
             setSession(currentSession);
             setUser(currentSession?.user ?? null);
             setLoading(false);
@@ -92,8 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
         );
 
-        return () => subscription.unsubscribe();
-    }, []);
+        return () => { cancelled = true; subscription.unsubscribe(); };
+    }, [isDemo]);
 
     // APK: Google returns to korex://auth-callback (AndroidManifest intent-filter);
     // finish the session here so the user lands back in the app, signed in.
