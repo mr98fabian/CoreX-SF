@@ -1,6 +1,6 @@
 # Misión 25: quitar lo feo del landing (UFF, "2 meses gratis", "$0 en cada corte")
 - **ID:** 2026-11-28-landing-sin-competencia
-- **Estado:** en-auditoria
+- **Estado:** completada
 - **Rama:** fix/landing-sin-competencia
 - **Repo:** CoreX-SF
 
