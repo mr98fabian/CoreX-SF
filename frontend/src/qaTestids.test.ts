@@ -1,27 +1,21 @@
 // Misión 32: la sonda QA (qa/run.mjs) encuentra la UI por data-testid, no por copy.
 // Cada id de qa/testids.json tiene que existir en el frontend; si alguien lo renombra o lo borra,
 // esto falla en CI en vez de romper la sonda contra producción.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+// Sin node:fs: el build (tsc -b) compila los tests sin tipos de Node, así que se lee con Vite.
 import { describe, expect, it } from 'vitest';
 
-const SRC = resolve(__dirname);
-const ids = Object.keys(JSON.parse(readFileSync(resolve(SRC, '../../qa/testids.json'), 'utf8')))
-    .filter((k) => !k.startsWith('_'));
+const manifest = Object.values(
+    import.meta.glob<Record<string, string>>('../../qa/testids.json', { eager: true, import: 'default' }),
+)[0] ?? {};
+const ids = Object.keys(manifest).filter((k) => !k.startsWith('_'));
 
-function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) return sources(p);
-        return /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) ? [p] : [];
-    });
-}
+const sources = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx'], { eager: true, query: '?raw', import: 'default' });
 
 // Líneas con un data-testid: el id puede ir literal (data-testid="x"), en una expresión
 // (data-testid={cond ? 'x' : 'y'}) o como prop de un componente kx que lo reenvía (testId="x",
 // titleTestId="x", greetingTestId="x").
-const testidLines = sources(SRC)
-    .flatMap((f) => readFileSync(f, 'utf8').split('\n'))
+const testidLines = Object.values(sources)
+    .flatMap((src) => src.split('\n'))
     .filter((l) => /data-testid|[tT]estId=/.test(l));
 
 describe('data-testid de la sonda QA', () => {
