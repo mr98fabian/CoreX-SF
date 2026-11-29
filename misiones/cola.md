@@ -39,7 +39,7 @@ aprueba merges.
 | 32 | data-testid estables para la sonda QA (8 flujos) | completada | Fusionada en main (PR #35, merge `0b1b4c9`); Rama `feat/data-testid-sonda`; archivo `misiones/2026-11-29-data-testid-sonda.md`; quita la causa de la M30 (sonda atada al copy); 8/8 estricto contra la preview (`corridas/2026-11-29_1218`); pendiente de Fabian: 8/8 estricto en korexf.com tras el deploy |
 | 33 | Build 1.0.10 (versionCode 11): M25, M26, M29 y M32 | completada | Fusionada en main (PR #36, merge `3790651`); Rama `release/1.0.10`; archivo `misiones/2026-11-29-build-1-0-10.md`; AAB `korex-1.0.10-vc11.aab` (SHA-256 `66ed0bad…40fe5`) en `~/.korex-keys/builds`, firmado con la llave de subida de la 1.0.9; pendiente de Fabian: subirlo a Play |
 | 34 | Cierre de la cola + M15 (decisión de riesgos) + inventario de Railway | en-auditoria | Rama `chore/cierre-cola-m15`; archivo `misiones/2026-11-29-cierre-cola-m15.md`; solo docs; pendiente de Fabian: H-07/H-08 en panel y crear `GOOGLE_RTDN_SERVICE_ACCOUNT` en Railway (H-13) |
-| 35 | H-13: `GOOGLE_RTDN_SERVICE_ACCOUNT` en Railway + verificación H-07/H-08 | en-curso | Rama `chore/h13-rtdn-railway`; archivo `misiones/2026-11-29-h13-rtdn.md` |
+| 35 | H-13: `GOOGLE_RTDN_SERVICE_ACCOUNT` en Railway + verificación H-07/H-08 | en-curso | Rama `chore/h13-rtdn-railway`; archivo `misiones/2026-11-29-h13-rtdn.md`; BLOQUEADA en H-13: `gcloud` no instalado, sin email no se crea la variable; H-07 verificado DESACTIVADO (advisor Supabase); H-08 sin API, ruta de panel en el archivo |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran
