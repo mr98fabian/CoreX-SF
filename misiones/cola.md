@@ -37,6 +37,7 @@ aprueba merges.
 | 30 | Registro «roto» en producción: sonda QA 0/8 desde el 26 nov | en-auditoria | Rama `fix/sonda-qa-registro`; archivo `misiones/2026-11-29-registro-roto-qa.md`; causa: la sonda esperaba «¡Cuenta creada!» (copy de la M19), el registro funcionaba; corrida verde `2026-11-29_1146` 8/8; 21 cuentas QA huérfanas borradas (2026-11-29, orden de Fabian) |
 | 31 | Capturas diseñadas para Play Store («Cobre a la vista») | en-auditoria | Rama `feat/capturas-disenadas`; archivo `misiones/2026-11-29-capturas-disenadas.md`; base: capturas de la M27 (demo María); 7 PNG en `scripts/capturas-tienda/salida/`; pendiente de Fabian: subirlas a Play |
 | 32 | data-testid estables para la sonda QA (8 flujos) | en-auditoria | Rama `feat/data-testid-sonda`; archivo `misiones/2026-11-29-data-testid-sonda.md`; quita la causa de la M30 (sonda atada al copy); 8/8 estricto contra la preview (`corridas/2026-11-29_1218`); pendiente de Fabian: 8/8 estricto en korexf.com tras el deploy |
+| 33 | Build 1.0.10 (versionCode 11): M25, M26, M29 y M32 | en-auditoria | Rama `release/1.0.10`; archivo `misiones/2026-11-29-build-1-0-10.md`; AAB `korex-1.0.10-vc11.aab` (SHA-256 `66ed0bad…40fe5`) en `~/.korex-keys/builds`, firmado con la llave de subida de la 1.0.9; pendiente de Fabian: subirlo a Play |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran
