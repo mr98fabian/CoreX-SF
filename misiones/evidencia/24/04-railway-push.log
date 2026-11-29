@@ -1,0 +1,30 @@
+2026-11-29 04:24:10,764 [INFO] korex: Notices: hourly loop started (push, email)
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 401 Unauthorized
+2026-11-29 05:14:40,840 [INFO] korex: [76a8cbe1] OPTIONS /api/push/config
+2026-11-29 05:14:40,841 [INFO] korex: [a60f7e0f] OPTIONS /api/push/profile
+2026-11-29 05:14:40,841 [INFO] korex: [50788a1a] OPTIONS /api/push/config
+INFO:     <ip> - "OPTIONS /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "OPTIONS /api/push/config HTTP/1.1" 200 OK
+2026-11-29 05:14:40,876 [INFO] korex: [7d030dd7] OPTIONS /api/push/config
+INFO:     <ip> - "OPTIONS /api/push/config HTTP/1.1" 200 OK
+2026-11-29 05:14:40,925 [INFO] korex: [83d22834] GET /api/push/config
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+2026-11-29 05:14:40,937 [INFO] korex: [e6cbad52] PUT /api/push/profile
+2026-11-29 05:14:41,005 [INFO] korex: [95356092] GET /api/push/config
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+2026-11-29 05:14:41,098 [INFO] korex: [178c56d9] GET /api/push/config
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+2026-11-29 05:14:41,359 [INFO] korex: [5c7c988e] OPTIONS /api/push/devices
+INFO:     <ip> - "OPTIONS /api/push/devices HTTP/1.1" 200 OK
+2026-11-29 05:14:41,509 [INFO] korex: [84f2a3df] POST /api/push/devices
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK
+INFO:     <ip> - "GET /api/push/config HTTP/1.1" 200 OK
+INFO:     <ip> - "POST /api/push/devices HTTP/1.1" 200 OK

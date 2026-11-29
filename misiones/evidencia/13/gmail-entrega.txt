@@ -1,0 +1,10 @@
+Gmail (API) — hilo 1a22485b70567449 «Confirma tu cuenta de KoreX», messageCount 5, todos en INBOX:
+2026-11-28T23:37:52Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13a@gmail.com  id 1a22485b70567449
+2026-11-28T23:37:52Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13b@gmail.com  id 1a22485b8e01ca4b
+2026-11-28T23:37:53Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13c@gmail.com  id 1a22485ba35d8a51
+2026-11-28T23:37:53Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13d@gmail.com  id 1a22485bf3379f3c
+2026-11-28T23:37:54Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13e@gmail.com  id 1a22485c06b04a72
+Hilo 1a22486c4a8641a7 «Restablece tu contraseña de KoreX»:
+2026-11-28T23:39:01Z  KoreX <avisos@korexf.com> -> mr98fabian+mx13e@gmail.com  id 1a22486c4a8641a7
+Supabase auth_logs 23:37:51–23:37:54 UTC: 5 × user_confirmation_requested (QA M13 A…E), sin errores de envío.
+Panel Supabase › Auth › Rate Limits (leído 2026-11-28 ~17:42 -0600): «Rate limit for sending emails» = 100 (emails/h).

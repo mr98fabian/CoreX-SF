@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { NATIVE_AUTH_REDIRECT, completeNativeOAuth } from '@/lib/nativeAuth';
 import { dismissKeyboard } from '@/lib/keyboard';
+import { arrivedFromRecoveryLink } from '@/lib/recoveryLink';
 
 // Demo mode constants — must match backend
 const DEMO_TOKEN = 'demo-stress-test-token';
@@ -17,10 +18,13 @@ interface AuthContextType {
     session: Session | null;
     loading: boolean;
     isDemo: boolean;
+    /** Signed in through a password-reset link: the new password is still to be set. */
+    isRecovery: boolean;
     signInWithGoogle: () => Promise<void>;
     signInWithPassword: (email: string, password: string) => Promise<void>;
     signUp: (email: string, password: string, fullName: string) => Promise<{ confirmEmail: boolean }>;
     resetPassword: (email: string) => Promise<void>;
+    updatePassword: (password: string) => Promise<void>;
     signInAsDemo: () => Promise<void>;
     signOut: () => Promise<void>;
 }
@@ -66,27 +70,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session | null>(null);
     const [isDemo, setIsDemo] = useState(() => getDemoToken() === DEMO_TOKEN);
     const [loading, setLoading] = useState(() => getDemoToken() !== DEMO_TOKEN);
+    const [isRecovery, setIsRecovery] = useState(arrivedFromRecoveryLink);
 
+    // Supabase auth wiring, live only outside the demo: it re-runs when the user leaves the demo,
+    // so a real sign-in in the same run reaches the app (misión 26). The demo itself stays the
+    // synchronous fast path above, with no Supabase listener.
     useEffect(() => {
-        // Demo session already restored — skip Supabase auth wiring
-        if (getDemoToken() === DEMO_TOKEN) return;
+        if (isDemo) return;
+        let cancelled = false;
 
         supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+            if (cancelled) return;  // entered the demo before this resolved: don't clobber it
             setSession(currentSession);
             setUser(currentSession?.user ?? null);
             setLoading(false);
         });
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (_event, newSession) => {
+            (event, newSession) => {
+                if (event === 'PASSWORD_RECOVERY') setIsRecovery(true);
+                if (event === 'SIGNED_OUT') setIsRecovery(false);
                 setSession(newSession);
                 setUser(newSession?.user ?? null);
                 setLoading(false);
             }
         );
 
-        return () => subscription.unsubscribe();
-    }, []);
+        return () => { cancelled = true; subscription.unsubscribe(); };
+    }, [isDemo]);
 
     // APK: Google returns to korex://auth-callback (AndroidManifest intent-filter);
     // finish the session here so the user lands back in the app, signed in.
@@ -146,9 +157,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const resetPassword = useCallback(async (email: string) => {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/login`,
+            redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
+    }, []);
+
+    const updatePassword = useCallback(async (password: string) => {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        setIsRecovery(false);
     }, []);
 
     // ── Demo Mode: 1-click login with pre-loaded test data ──
@@ -187,8 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider value={{
-            user, session, loading, isDemo,
-            signInWithGoogle, signInWithPassword, signUp, resetPassword,
+            user, session, loading, isDemo, isRecovery,
+            signInWithGoogle, signInWithPassword, signUp, resetPassword, updatePassword,
             signInAsDemo, signOut,
         }}>
             {children}

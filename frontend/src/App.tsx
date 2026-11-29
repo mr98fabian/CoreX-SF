@@ -24,6 +24,7 @@ const PlansPage = lazy(() => import("@/features/settings/PlansPage"));
 const IAGuidePage = lazy(() => import("@/features/settings/IAGuidePage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
+const ResetPasswordPage = lazy(() => import("@/features/auth/ResetPasswordPage"));
 const TermsOfServicePage = lazy(() => import("@/features/legal/TermsOfServicePage"));
 const PrivacyPolicyPage = lazy(() => import("@/features/legal/PrivacyPolicyPage"));
 const NotFoundPage = lazy(() => import("@/features/error/NotFoundPage"));
@@ -34,6 +35,7 @@ const DeleteAccountInfoPage = lazy(() => import("@/features/account/DeleteAccoun
 import LoadingScreen from "@/components/LoadingScreen";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import ProtectedRoute from "@/features/auth/ProtectedRoute";
+import RecoveryGate from "@/features/auth/RecoveryGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
@@ -62,12 +64,14 @@ function AppShell() {
             <PlayPurchaseWatcher />
             <PushSetup />
             <Suspense fallback={<LoadingScreen />}>
+              <RecoveryGate>
               <Routes>
                 {/* Landing page — web only, redirects native/auth users */}
                 <Route path="/" element={<LandingGate />} />
 
                 {/* Public routes */}
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/terms" element={<TermsOfServicePage />} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 {/* Connect an assistant by link (remote MCP + OAuth) */}
@@ -109,6 +113,7 @@ function AppShell() {
                 {/* 404 — Raccoon says hi 🦝 */}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
+              </RecoveryGate>
             </Suspense>
             <Toaster />
             {/* Misión 18: the 1 s opening over the app, which is already mounted underneath */}
