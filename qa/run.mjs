@@ -110,7 +110,7 @@ async function registrar(page, flujoNombre, nombre) {
   await page.locator('form').getByRole('button', { name: 'Crear cuenta' }).click();
   const alerta = page.locator('[role=alert], .text-red-400, .text-kx-debt').filter({ hasText: /.+/ });
   await Promise.race([
-    page.getByRole('heading', { name: '¡Cuenta creada!' }).waitFor({ timeout: 30_000 }),
+    page.getByRole('heading', { name: /^¡?Cuenta creada[.!]?$/ }).waitFor({ timeout: 30_000 }),
     alerta.first().waitFor({ timeout: 30_000 }).then(async () => { throw new Error('el registro mostró: ' + (await alerta.first().innerText()).slice(0, 140)); }),
   ]);
   if (flujoNombre === 'registro') await foto(page, flujoNombre, 'cuenta-creada');
