@@ -1,0 +1,6 @@
+verify: backend:pytest OK (32s)
+verify: backend:alembic-heads OK (1s)
+verify: frontend:vitest OK (72s)
+verify: frontend:eslint OK (15s)
+verify: frontend:build OK (22s)
+verify: OK
