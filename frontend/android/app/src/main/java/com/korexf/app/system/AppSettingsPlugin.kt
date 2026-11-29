@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -31,5 +32,18 @@ class AppSettingsPlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("Could not open the notification settings", "UNAVAILABLE")
         }
+    }
+
+    /**
+     * Whether Firebase can start in this build: `google_app_id` only exists when the
+     * google-services plugin ran with a google-services.json. Without it,
+     * PushNotifications.register() throws on the native plugin thread and kills the app
+     * (1.0.10, C7) - no JS try/catch can stop that, so JS asks first.
+     */
+    @PluginMethod
+    fun firebaseReady(call: PluginCall) {
+        val id = context.resources.getIdentifier("google_app_id", "string", context.packageName)
+        val ready = id != 0 && context.getString(id).isNotBlank()
+        call.resolve(JSObject().put("ready", ready))
     }
 }

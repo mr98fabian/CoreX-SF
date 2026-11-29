@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LogOut, PanelLeft, Sun, Moon, Menu, X } from 'lucide-react';
+import { UserAvatar } from '@/components/UserAvatar';
 import { Button } from '@/components/ui/button';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppLock } from '@/components/AppLock';
@@ -28,8 +29,6 @@ export default function DashboardLayout() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(!isMobile);
     const location = useLocation();
     const { user, signOut } = useAuth();
-    // Google avatar URLs expire; remember which one failed so we fall back to the initial.
-    const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
     const { t, language } = useLanguage();
     const { isDark, toggleTheme } = useTheme();
     const onboarding = useOnboarding();
@@ -113,19 +112,7 @@ export default function DashboardLayout() {
             <div className="border-t border-kx-line p-4 space-y-3">
                 {user && (
                     <div className="flex items-center gap-3 px-2">
-                        {user.user_metadata?.avatar_url && failedAvatar !== user.user_metadata.avatar_url ? (
-                            <img
-                                src={user.user_metadata.avatar_url}
-                                alt="Avatar"
-                                data-testid="sidebar-avatar"
-                                onError={() => setFailedAvatar(user.user_metadata.avatar_url)}
-                                className="h-8 w-8 rounded-full ring-2 ring-kx-line "
-                            />
-                        ) : (
-                            <div data-testid="sidebar-avatar-initial" className="flex h-8 w-8 items-center justify-center rounded-full bg-kx-raised text-xs font-bold text-kx-ink ring-2 ring-kx-line ">
-                                {(user.email?.[0] || 'U').toUpperCase()}
-                            </div>
-                        )}
+                        <UserAvatar url={user.user_metadata?.avatar_url} email={user.email} />
                         <div className="min-w-0 flex-1">
                             <p className="truncate text-xs font-medium text-kx-ink ">
                                 {user.user_metadata?.full_name || 'User'}
