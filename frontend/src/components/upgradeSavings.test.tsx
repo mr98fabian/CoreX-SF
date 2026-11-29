@@ -13,7 +13,6 @@ vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast: vi.fn() 
 vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ isDemo: false, user: { id: 'u1', email: 'a@b.c', user_metadata: {} }, signOut: vi.fn() }) }));
 vi.mock('@/hooks/useOnboarding', () => ({ useOnboarding: () => ({ restart: vi.fn() }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: { auth: { updateUser: vi.fn() } } }));
-vi.mock('@/components/ReferralProgram', () => ({ ReferralProgram: () => null }));
 vi.mock('@/components/ConnectAI', () => ({ ConnectAI: () => null }));
 vi.mock('@/components/kx/PlanCards', () => ({ PlanCards: () => <div data-testid="plan-cards" /> }));
 

@@ -31,6 +31,7 @@ aprueba merges.
 | 22 | Pantalla de nueva contraseña tras el enlace de reset (H-1 de la M13) | en-auditoria | Rama `feat/reset-password`; archivo `misiones/2026-11-28-pantalla-nueva-contrasena.md`; Redirect URLs de Supabase sin tocar |
 | 23 | Build 1.0.9: H-04 (Capacitor) + H-12 (APK) y prueba en teléfono físico | en-auditoria | Rama `release/1.0.9`; archivo `misiones/2026-11-28-build-1-0-9.md`; versión ya en main (1.0.9/vc10); AAB/APK fuera del repo; smoke test en emulador (API 36.1); push sin verificar: producción con `/api/push/config` = enabled:false; subida a Play pendiente (falta cuenta de servicio) |
 | 25 | Landing sin competencia: fuera UFF, "2 meses gratis" y "$0 en cada corte" absoluto | completada | Rama `fix/landing-sin-competencia`; archivo `misiones/2026-11-28-landing-sin-competencia.md`; regla sin competidores (decisión de Fabian, 2026-11-14) |
+| 29 | Copy de precio y prueba antes del lanzamiento (FTC) | en-auditoria | Rama `fix/copy-precio-prueba-ftc`; archivo `misiones/2026-11-29-copy-precio-prueba.md`; decisión de Fabian (2026-11-29): arreglar el copy antes del lanzamiento; pendiente de Fabian: Play EE. UU. USD 99.99 vs web USD 100.00 + impuestos (panel) |
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
 (reseña priorizada) y Regresión (flujos críticos tras cada merge). Los hallazgos entran

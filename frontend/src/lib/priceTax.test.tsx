@@ -23,7 +23,8 @@ vi.mock('@/features/landing/VelocityCalculatorModal', () => ({ VelocityCalculato
 import { PlanCards } from '@/components/kx/PlanCards';
 import UpgradeModal from '@/components/UpgradeModal';
 import KxLanding from '@/features/landing/KxLanding';
-import { TAX_QUALIFIER } from '@/lib/pricing';
+import { TAX_QUALIFIER, TRIAL_DAYS } from '@/lib/pricing';
+import { playTrialText } from '@/hooks/usePlayBilling';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('__APP_VERSION__', 'test');
@@ -92,5 +93,40 @@ describe('Google Play route stays untouched', () => {
         const hero = document.querySelector('[data-testid="plan-freedom"]')!.textContent ?? '';
         expect(hero).toContain('US$99.99');
         expect(hero).not.toContain(TAX_QUALIFIER.es);
+    });
+});
+
+/**
+ * Misión 29 (FTC: shown = charged = trial length). The trial is 7 days everywhere: Stripe
+ * (TRIAL_DAYS), the web, and Play's `prueba-7-dias` offer (P7D). No surface may promise a month.
+ */
+const SOURCES = import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+// "the free month" / "debt-free month" (the payoff month in the plan axis) is domain copy, not an offer
+const MONTH_FREE = /\b(1|un|uno) mes(es)? gratis|\bmonths? free\b|\b(1|one|a) free month|\b1-month (free )?trial|\bmes de prueba/i;
+// Owner-only promo codes grant N free months by hand (admin panel, not the trial nor a promise)
+const MONTH_FREE_ALLOWED = new Set(['/src/features/settings/OwnerCodesPanel.tsx']);
+
+describe('Trial copy = 7 days (Misión 29)', () => {
+    it('no visible source promises a free month', () => {
+        const hits = Object.entries(SOURCES)
+            .filter(([path, src]) => !MONTH_FREE_ALLOWED.has(path) && MONTH_FREE.test(src))
+            .map(([path]) => path);
+        expect(Object.keys(SOURCES).length).toBeGreaterThan(50);
+        expect(hits).toEqual([]);
+    });
+
+    it('Play offer P7D reads "7 días gratis" / "7 days free"', () => {
+        const es = (k: string) => (k === 'billing.trialDays' ? '{n} días gratis' : k);
+        const en = (k: string) => (k === 'billing.trialDays' ? '{n} days free' : k);
+        expect(TRIAL_DAYS).toBe(7);
+        expect(playTrialText('P7D', es)).toBe('7 días gratis');
+        expect(playTrialText('P7D', en)).toBe('7 days free');
+        expect(playTrialText('P1W', es)).toBe('7 días gratis');
+    });
+
+    it('a month-long Play period is never rendered by us (no "1 mes" line)', () => {
+        const t = (k: string) => (k === 'billing.trialDays' ? '{n} días gratis' : k);
+        expect(playTrialText('P1M', t)).toBeNull();
+        expect(playTrialText(null, t)).toBeNull();
     });
 });
