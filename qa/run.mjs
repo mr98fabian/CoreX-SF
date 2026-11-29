@@ -63,6 +63,9 @@ async function contexto() {
   page.on('response', (r) => { if (r.status() >= 500) page.qaErrores.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('pageerror', (e) => page.qaErrores.push(`JS: ${e.message.slice(0, 120)}`));
   // El asistente de bienvenida tapa la pantalla en cada entrada nueva: se omite como haría el usuario.
+  // Preview protegida de Vercel: el enlace de acceso temporal deja la cookie en este contexto.
+  // El token va solo por variable de entorno, nunca en el repo.
+  if (process.env.QA_VERCEL_SHARE) await page.goto(`${BASE}/?_vercel_share=${process.env.QA_VERCEL_SHARE}`);
   await page.addLocatorHandler(tid(page, 'onboarding-skip', page.getByText('Omitir por ahora')), async (l) => { await l.click(); });
   return { ctx, page };
 }
@@ -128,6 +131,12 @@ async function registrar(page, flujoNombre, nombre) {
   const { enlace } = await esperarEnlace(buzon);
   await page.goto(enlace);
   await page.waitForURL('**/dashboard**', { timeout: 30_000 });
+  // Contra una preview, Supabase devuelve el enlace al Site URL (la preview no está en sus Redirect
+  // URLs): la cuenta ya quedó confirmada, así que se entra en BASE con la misma clave.
+  if (new URL(page.url()).origin !== new URL(BASE).origin) {
+    await entrar(page, cuenta);
+    await page.waitForURL('**/dashboard**', { timeout: 30_000 });
+  }
   return cuenta;
 }
 
