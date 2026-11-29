@@ -28,7 +28,7 @@ export interface PlayProduct {
     /** Localized recurring price from Play (e.g. "MX$1,799.00"): the only price shown in the Play flow */
     formattedPrice: string | null;
     billingPeriod: string | null;
-    /** ISO 8601 period of the free phase ("P1M", "P30D") when the user is eligible */
+    /** ISO 8601 period of the free phase ("P7D" for the `prueba-7-dias` offer) when the user is eligible */
     trialPeriod: string | null;
     phases: PlayPricingPhase[];
 }

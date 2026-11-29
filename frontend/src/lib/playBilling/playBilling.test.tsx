@@ -31,7 +31,6 @@ vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ isDemo: false, user: { id: 'user-uuid-1', email: 'a@b.c', user_metadata: {} }, signOut: vi.fn() }) }));
 vi.mock('@/hooks/useOnboarding', () => ({ useOnboarding: () => ({ restart: vi.fn() }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: { auth: { updateUser: vi.fn() } } }));
-vi.mock('@/components/ReferralProgram', () => ({ ReferralProgram: () => null }));
 vi.mock('@/components/ConnectAI', () => ({ ConnectAI: () => null }));
 
 import UpgradeModal from '@/components/UpgradeModal';
@@ -44,7 +43,7 @@ import { PLAY_MANAGE_URL } from '@/lib/playBilling';
 vi.stubGlobal('__APP_VERSION__', 'test');
 
 const PRODUCT = { productId: 'korex_annual', title: 'KoreX Anual', offerToken: 'offer-1', basePlanId: 'annual', offerId: 'trial30',
-    formattedPrice: 'MX$1,799.00', billingPeriod: 'P1Y', trialPeriod: 'P30D', phases: [] };
+    formattedPrice: 'MX$1,799.00', billingPeriod: 'P1Y', trialPeriod: 'P7D', phases: [] };
 const BOUGHT = { productId: 'korex_annual', purchaseToken: 'tok-1', packageName: 'com.korexf.app', acknowledged: false, state: 'purchased' };
 let status: Record<string, unknown>;
 

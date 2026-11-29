@@ -29,7 +29,6 @@ import { supabase } from "@/lib/supabase";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useToast } from "@/components/ui/use-toast";
 import { useOnboarding } from "@/hooks/useOnboarding";
-import { ReferralProgram } from "@/components/ReferralProgram";
 import { ConnectAI } from "@/components/ConnectAI";
 import { PushToggleRow } from "@/components/PushToggleRow";
 import { EmailToggleRow } from "@/components/EmailToggleRow";
@@ -1180,9 +1179,6 @@ export default function SettingsPage() {
                         </CardContent>
                     </Card>
                 )}
-
-                {/* ─── Referral Program ─── */}
-                <ReferralProgram />
             </div>
         );
     }

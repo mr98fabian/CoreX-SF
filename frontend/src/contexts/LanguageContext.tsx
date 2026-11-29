@@ -945,7 +945,6 @@ const translations: Record<string, Record<Language, string>> = {
     "billing.priceLoading": { es: "Cargando precio…", en: "Loading price…" },
     "billing.unavailable": { es: "El plan aún no está disponible en Google Play", en: "The plan isn't available on Google Play yet" },
     "billing.perYear": { es: "/año", en: "/yr" },
-    "billing.trialMonth": { es: "1 mes gratis", en: "1 month free" },
     "billing.trialDays": { es: "{n} días gratis", en: "{n} days free" },
     "billing.then": { es: "luego {price}/año", en: "then {price}/yr" },
     "billing.footer": { es: "Cancela durante el periodo gratis desde Google Play y no se cobra nada.", en: "Cancel during the free period from Google Play and nothing is charged." },
