@@ -574,7 +574,6 @@ const translations: Record<string, Record<Language, string>> = {
     "upgrade.monthly": { en: "Monthly", es: "Mensual" },
     "upgrade.annual": { en: "Annual", es: "Anual" },
     "upgrade.save": { en: "Save", es: "Ahorra" },
-    "upgrade.twoMonthsFree": { en: "2 months free", es: "2 meses gratis" },
     "sub.checkoutReturnTitle": { en: "Payment received", es: "Pago recibido" },
     "sub.checkoutReturnDesc": { en: "Activating your plan…", es: "Activando tu plan…" },
     "sub.checkoutActiveTitle": { en: "Your plan is active", es: "Tu plan está activo" },
