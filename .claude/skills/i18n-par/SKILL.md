@@ -1,6 +1,6 @@
 ---
 name: i18n-par
-description: Añadir o cambiar texto visible en KoreX siempre en ES y EN a la vez, vía el diccionario de `frontend/src/contexts/LanguageContext.tsx`. Úsala SIEMPRE que se escriba o cambie copy en el frontend (botones, rótulos, toasts, errores, pantallas nuevas), y cuando aparezca en pantalla una clave cruda tipo `accounts.algo` o un texto en el idioma equivocado.
+description: Añadir o cambiar texto visible en KoreX siempre en ES y EN a la vez, vía el diccionario de `frontend/src/contexts/LanguageContext.tsx`. Úsala SIEMPRE que se escriba o cambie copy en el frontend (botones, rótulos, toasts, errores, pantallas nuevas), también al cambiar copy de precio, prueba gratis, push, correos o páginas legales, y cuando aparezca en pantalla una clave cruda tipo `accounts.algo` o un texto en el idioma equivocado («esto sale en inglés», «falta traducir»).
 ---
 
 # Texto visible: siempre el par ES/EN
@@ -12,6 +12,9 @@ son "añadir la pareja que faltó" o "corregir un texto que solo existía en un 
 
 - Un solo diccionario plano: `translations: Record<string, Record<"en"|"es", string>>`.
   TypeScript ya obliga a que cada clave tenga `en` **y** `es`: si falta uno, no compila.
+  Pero un `es: ""` vacío sí compila, y `t` hace `entry[language] || entry.en`: **cae a inglés en
+  silencio**. La app arranca en español, así que ese olvido lo ve casi todo el mundo.
+- `t` no interpola: los huecos son literales (`{v}`) y los sustituye quien llama; mismos huecos en ambos idiomas.
 - `t(key)` devuelve **la clave cruda** si no existe (`if (!entry) return key`). Un typo en
   `t("acounts.title")` no rompe el build: sale `acounts.title` en pantalla, en producción.
 - ~37 archivos esquivan el diccionario con `language === "es" ? … : …` inline. Es deuda conocida.
@@ -27,7 +30,18 @@ son "añadir la pareja que faltó" o "corregir un texto que solo existía en un 
    `<MoneyAmount>`. Si hace falta interpolar, usa un marcador (`{amount}`) y `useFormatMoney`.
 4. Copy con claims financieros (ahorro, fecha de libertad, "sin deudas en…"): se etiqueta como
    estimación y pasa por la skill `legal-expert-usa`.
-5. Push y emails tienen sus propias plantillas por idioma en el backend; esto es solo para el frontend.
+5. **El copy sigue al idioma en todos los canales.** Push y correos tienen sus propias plantillas por
+   idioma en el backend: si el texto también sale por ahí, se cambia allí también. `setLanguage`
+   sincroniza `lib/push` y `lib/noticeProfile`.
+6. Vocabulario de la casa: «tu IA / tu asistente», nunca un asistente con nombre; de tú, nunca de usted;
+   sin comparaciones con competidores.
+
+## Copy que promete algo (precio, prueba gratis, impuestos)
+
+Lo que dice la pantalla tiene que ser lo que cobra el checkout. Cuando el mismo dato aparece en varias
+superficies (landing, modal de upgrade, tarjetas de plan), se centraliza en un módulo (`lib/pricing.ts`)
+y se protege con un **test de barrido** que recorre todas, como `lib/priceTax.test.tsx`. Web y Android
+(Google Play) tienen copy distinto a propósito: cambiar una ruta no autoriza a tocar la otra.
 
 ## Verificación (antes de dar el cambio por hecho)
 
