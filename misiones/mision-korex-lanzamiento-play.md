@@ -49,4 +49,38 @@ Sin cambios de precio, sin features nuevas, sin tocar backend ni migraciones.
 - Tras el merge: verificar `alembic heads` == 1 en main (aunque el cambio sea solo frontend).
 
 ## Reporte
-Escribe el resultado en este mismo archivo de misión: qué cambió, tests corridos y cualquier desviación.
+
+**Fecha:** 2026-12-06 · **Rama:** fix/pulido-lanzamiento-play
+
+### Cambios realizados
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/public/apk.json` | version_code 12, version_name 1.0.11, apk_url → Play Store |
+| `frontend/package.json` | version → "1.0.11" |
+| `frontend/src/components/ApkUpdateBanner.tsx` | Botón muestra "Actualizar en Google Play" cuando apk_url contiene play.google.com |
+| `frontend/src/components/ApkUpdateBanner.test.tsx` | Test nuevo: Play Store URL → texto correcto |
+| `frontend/src/components/AppMenuSection.test.tsx` | Ajuste: "Android · Google Play" (en vez de "APK oficial") |
+| `frontend/src/contexts/LanguageContext.tsx` | app.downloadSub: "Android · Google Play" en ambos idiomas |
+| `frontend/src/components/UserAvatar.tsx` | Nuevo componente: imagen con fallback de iniciales al onError |
+| `frontend/src/components/UserAvatar.test.tsx` | Tests: img visible, iniciales sin URL, onError → fallback, nombre parcial |
+| `frontend/src/layouts/DashboardLayout.tsx` | Reemplaza img+div inline por `<UserAvatar>` |
+| `frontend/src/features/settings/settingsAbout.test.ts` | Test nuevo: package.json version == "1.0.11" |
+| `frontend/src/features/landing/KxLanding.tsx` | Badge de Google Play con data-testid="play-badge" |
+| `frontend/src/features/landing/KxLanding.test.tsx` | Test nuevo: play-badge href y texto en es/en |
+
+### Criterios de aceptación
+
+| CA | Estado |
+|---|---|
+| CA-1 apk.json vc12 / v1.0.11 / Play Store | ✅ |
+| CA-2 Banner "Actualizar en Google Play" | ✅ |
+| CA-3 About v1.0.11 desde package.json | ✅ |
+| CA-4 Avatar onError → iniciales | ✅ |
+| CA-5 Landing data-testid="play-badge" | ✅ |
+| CA-6 vitest run | ✅ 486/486 passed (66 test files) |
+| CA-7 eslint --max-warnings 0 | ✅ 0 warnings |
+| CA-8 npm run build | ✅ exitcode 0 |
+
+### Desviaciones
+Ninguna. Los cambios ya existían sin commit de la sesión anterior y estaban completos; se verificaron y completaron los checks.

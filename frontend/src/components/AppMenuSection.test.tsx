@@ -63,7 +63,7 @@ describe('Más › App — visibility matrix', () => {
     it('web Android with a real apk_url → only "Descargar la app"; tapping opens the fresh URL', async () => {
         serve(manifest(2, '1.1'));
         await render();
-        expect($('app-download')!.textContent).toBe('Descargar la appAndroid · APK oficial');
+        expect($('app-download')!.textContent).toBe('Descargar la appAndroid · Google Play');
         expect($('app-check')).toBeNull();
         serve(manifest(3, '1.2'));
         await act(async () => ($('app-download') as HTMLButtonElement).click());

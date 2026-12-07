@@ -26,7 +26,9 @@ export function ApkUpdateBanner() {
                     {es ? 'Ahora no' : 'Not now'}
                 </button>
                 <button type="button" onClick={update} className="kx-press rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-slate-950">
-                    {es ? 'Actualizar' : 'Update'}
+                    {offer.apk_url.includes('play.google.com')
+                        ? (es ? 'Actualizar en Google Play' : 'Update on Google Play')
+                        : (es ? 'Actualizar' : 'Update')}
                 </button>
             </div>
         </div>
