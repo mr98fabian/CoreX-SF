@@ -9,7 +9,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
 const env = vi.hoisted(() => ({ native: true, platform: 'android' }));
-const appSettings = vi.hoisted(() => ({ openNotificationSettings: vi.fn(async () => undefined) }));
+const appSettings = vi.hoisted(() => ({
+    openNotificationSettings: vi.fn(async () => undefined),
+    firebaseReady: vi.fn(async (): Promise<{ ready: boolean }> => ({ ready: true })),
+}));
 vi.mock('@capacitor/core', () => ({
     Capacitor: { isNativePlatform: () => env.native, getPlatform: () => env.platform },
     registerPlugin: () => appSettings,
@@ -37,7 +40,7 @@ vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => auth }));
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { PushSetup } from './PushSetup';
 import { PushToggleRow } from './PushToggleRow';
-import { clearPushToken, routeFor, syncPushLanguage } from '@/lib/push';
+import { clearPushToken, routeFor, startPush, syncPushLanguage } from '@/lib/push';
 import langSrc from '@/contexts/LanguageContext.tsx?raw';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,6 +69,8 @@ beforeEach(() => {
     localStorage.clear();
     Object.values(push.api).forEach((f) => f.mockClear());
     appSettings.openNotificationSettings.mockClear();
+    appSettings.firebaseReady.mockReset();
+    appSettings.firebaseReady.mockImplementation(async () => ({ ready: true }));
     apiFetch.mockReset();
     apiFetch.mockImplementation(async (url: string, opts?: { method?: string; body?: string }) => {
         if (url === '/api/push/config') return { enabled: serverEnabled };
@@ -212,5 +217,31 @@ describe('copy', () => {
         const text = lines.join('\n');
         expect(text).not.toMatch(/\b(Activá|Tocá|tenés|podés)\b/);
         expect(text).not.toMatch(/claude|chatgpt|gemini|copilot|\bmuse\b/i);
+    });
+});
+
+describe('push never takes the app down (1.0.10 crashed after login, C7)', () => {
+    it('without Firebase in the build, it skips register() instead of calling the native code that crashes', async () => {
+        appSettings.firebaseReady.mockImplementation(async () => ({ ready: false }));
+        await expect(startPush()).resolves.toBeUndefined();
+        expect(push.api.register).not.toHaveBeenCalled();
+    });
+
+    it('an old or missing native plugin counts as "no Firebase"', async () => {
+        appSettings.firebaseReady.mockImplementation(async () => { throw new Error('not implemented'); });
+        await expect(startPush()).resolves.toBeUndefined();
+        expect(push.api.register).not.toHaveBeenCalled();
+    });
+
+    it('a failing register() is logged and swallowed: sign-in goes on', async () => {
+        push.api.register.mockImplementationOnce(async () => { throw new Error('FirebaseApp is not initialized'); });
+        await expect(startPush()).resolves.toBeUndefined();
+        expect(push.api.register).toHaveBeenCalledTimes(1);
+    });
+
+    it('with Firebase ready, it registers as before', async () => {
+        await startPush();
+        expect(appSettings.firebaseReady).toHaveBeenCalled();
+        expect(push.api.register).toHaveBeenCalledTimes(1);
     });
 });

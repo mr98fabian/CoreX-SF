@@ -1,37 +1,23 @@
 import { useState } from 'react';
 
-interface UserAvatarProps {
-    avatarUrl?: string | null;
-    name: string;
-    className?: string;
-    fallbackClassName?: string;
-}
-
-/** Renders an avatar image with an initials fallback when the URL is absent or the image fails. */
-export function UserAvatar({ avatarUrl, name, className = '', fallbackClassName = '' }: UserAvatarProps) {
-    const [imgFailed, setImgFailed] = useState(false);
-    const initials = name
-        .split(' ')
-        .map((n) => n[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2) || 'U';
-
-    if (avatarUrl && !imgFailed) {
+/** The account photo (Google's avatar_url); when there is none or it no longer loads (an
+ * expired URL showed a broken image + "Avatar"), the initial takes its place. */
+export function UserAvatar({ url, email }: { url?: string | null; email?: string | null }) {
+    const [broken, setBroken] = useState<string | null>(null);
+    if (url && url !== broken) {
         return (
             <img
-                src={avatarUrl}
-                alt={name}
-                onError={() => setImgFailed(true)}
-                className={className}
+                src={url}
+                alt="Avatar"
+                onError={() => setBroken(url)}
+                className="h-8 w-8 rounded-full ring-2 ring-kx-line "
                 data-testid="user-avatar-img"
             />
         );
     }
-
     return (
-        <div className={`flex items-center justify-center ${fallbackClassName}`} data-testid="user-avatar-fallback">
-            {initials}
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-kx-raised text-xs font-bold text-kx-ink ring-2 ring-kx-line " data-testid="user-avatar-initial">
+            {(email?.[0] || 'U').toUpperCase()}
         </div>
     );
 }

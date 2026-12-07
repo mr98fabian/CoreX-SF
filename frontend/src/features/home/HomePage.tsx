@@ -78,7 +78,7 @@ export default function HomePage() {
     return (
         <div className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
             <div className="px-6 pb-1 pt-4">
-                <BankHeader greeting={firstName ? (es ? `Hola, ${firstName}` : `Hi, ${firstName}`) : undefined} />
+                <BankHeader greeting={firstName ? (es ? `Hola, ${firstName}` : `Hi, ${firstName}`) : undefined} greetingTestId="home-greeting" />
             </div>
 
             <div className="mx-auto max-w-xl space-y-5 px-5 pt-4">

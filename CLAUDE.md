@@ -74,6 +74,10 @@ Se activan solos por contexto; también con `/nombre`.
 | `critical-evaluator` | Red team de un plan o decisión antes de ejecutarla |
 | `executive-synthesis` | Resúmenes e informes para decidir |
 | `frontend-design` | Ejecutar la dirección de marca con más audacia (plugin oficial) |
+| `ciclo-mision` | Correr una misión: orden de commits, estados y comprobación antes de `en-auditoria` |
+| `release-android` | Versión nueva de Android: `build.gradle` (Play) y `apk.json` (APK directo), firma y secretos |
+| `i18n-par` | Texto visible siempre en ES y EN a la vez; verificación de claves usadas sin definir |
+| `fuente-unica-motor` | Cifra nueva o cambiada: del motor (`debt_path`) a la pantalla sin calcular fuera, con test de concordancia |
 
 Notas de ideas sin procesar: `docs/raw/` (ver su README).
 

@@ -1,6 +1,6 @@
 # Misión: Prueba de pagos demo de Stripe (teléfono virtual)
 - **ID:** 2026-11-22-prueba-pagos-stripe
-- **Estado:** en-auditoria
+- **Estado:** completada
 - **Rama:** ninguna (misión de prueba; si aparece un error se reporta, no se arregla sin orden)
 - **Repo:** CoreX-SF
 ## Objetivo

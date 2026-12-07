@@ -10,7 +10,7 @@ nueva; Android exige que el usuario confirme la instalación con un toque.
 1. Subir `versionCode` (+1, entero) y `versionName` en `frontend/android/app/build.gradle`.
 2. `cd frontend && npm run build && npx cap sync android`
 3. Compilar el APK firmado (Android Studio → Build → Generate Signed APK, o `./gradlew assembleRelease`).
-4. Subirlo a una GitHub Release del repo (tag `apk-v<versionName>`).
+4. Subirlo a una GitHub Release del repo (tag `v<versionName>`, p. ej. `v1.0.6`: el `apk_url` de `apk.json` apunta a ese tag).
 5. Actualizar `frontend/public/apk.json`: `version_code` = el nuevo versionCode, `version_name`,
    `apk_url` = enlace **https** directo al `.apk` de la Release, `notas` opcional.
    Con `apk_url` vacío o sin https la app no muestra nada.

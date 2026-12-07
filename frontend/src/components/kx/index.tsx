@@ -60,15 +60,19 @@ export function AmberRule({ className }: { className?: string }) {
 }
 
 // ── Bank header: greeting + visible security line ──
-export function BankHeader({ greeting, title }: { greeting?: string; title?: string }) {
+export function BankHeader({ greeting, title, greetingTestId, titleTestId }: {
+    greeting?: string; title?: string;
+    /** stable hooks for the QA probe (qa/testids.json), never copy */
+    greetingTestId?: string; titleTestId?: string;
+}) {
     const { language } = useLanguage();
     const es = language === 'es';
     return (
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
             <div className="min-w-0">
                 <p data-testid="kx-dateline" className="font-editorial text-[13px] first-letter:uppercase text-kx-ink3">{editorialDate(new Date(), es ? 'es' : 'en')}</p>
-                {greeting && <p className="text-sm text-kx-ink2">{greeting}</p>}
-                {title && <h1 className="kx-screen-title text-kx-ink">{title}</h1>}
+                {greeting && <p data-testid={greetingTestId} className="text-sm text-kx-ink2">{greeting}</p>}
+                {title && <h1 data-testid={titleTestId} className="kx-screen-title text-kx-ink">{title}</h1>}
             </div>
             <p className="flex shrink-0 items-center gap-1.5 text-[11px] text-kx-ink3">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -177,15 +181,17 @@ const SEC: Record<Tone, { box: string; title: string }> = {
     amber: { box: 'bg-kx-surface2 border-[color-mix(in_srgb,var(--kx-amber)_45%,transparent)]', title: 'text-kx-amber-soft' },
 };
 
-export function Section({ tone = 'neutral', title, children, className, action, bare = false }: {
+export function Section({ tone = 'neutral', title, children, className, action, bare = false, testId }: {
     tone?: Tone; title: ReactNode; children: ReactNode; className?: string; action?: ReactNode;
+    /** stable hook for the QA probe (qa/testids.json) */
+    testId?: string;
     /** children already are the panel (calendar grid, stage ledger): no second frame */
     bare?: boolean;
 }) {
     return (
         // Continuous language (calendar family): the title sits flush above ONE
         // panel; the panel is the only frame — no box-in-box.
-        <section className={className}>
+        <section className={className} data-testid={testId}>
             <div className="mb-2 flex items-center justify-between gap-2 px-1">
                 <h2 className={cx('text-[11px] font-bold uppercase tracking-[.16em]', SEC[tone].title)}>{title}</h2>
                 {action}
@@ -224,11 +230,13 @@ export function LedgerRow({ title, sub, amount, stage, onClick, children, logo }
 }
 
 // ── Primary pill: ONE per screen ──
-export function PrimaryPill({ children, onClick, disabled, type = 'button' }: {
+export function PrimaryPill({ children, onClick, disabled, type = 'button', testId }: {
     children: ReactNode; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit';
+    /** stable hook for the QA probe (qa/testids.json) */
+    testId?: string;
 }) {
     return (
-        <button type={type} onClick={onClick} disabled={disabled}
+        <button type={type} onClick={onClick} disabled={disabled} data-testid={testId}
             className="kx-press block w-full rounded-xl bg-kx-amber px-4 py-3 text-center text-sm font-bold text-kx-on-amber hover:opacity-90 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kx-amber">
             {children}
         </button>

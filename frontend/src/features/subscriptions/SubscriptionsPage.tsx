@@ -33,7 +33,7 @@ export function SubscriptionsView({ data, es, onAdd, onEdit }: { data: SubsRespo
     const norm = (n: string) => n.trim().toLowerCase();
     const repeated = new Set(active.map((s) => norm(s.name)).filter((n, i, all) => all.indexOf(n) !== i));
     const addBtn = (
-        <button onClick={onAdd} aria-label={es ? 'Agregar suscripción' : 'Add subscription'}
+        <button onClick={onAdd} data-testid="subscription-add" aria-label={es ? 'Agregar suscripción' : 'Add subscription'}
             className="kx-press flex h-11 w-11 items-center justify-center rounded-full border border-kx-line text-kx-ink2 hover:text-kx-ink">
             <KxAdd size={20} />
         </button>
@@ -44,7 +44,7 @@ export function SubscriptionsView({ data, es, onAdd, onEdit }: { data: SubsRespo
                 phrase={<>{es ? 'Al año: ' : 'Per year: '}<b className="kx-num font-semibold text-kx-ink"><MoneyCount value={Number(data.annual_total)} /></b>
                     <span className="text-kx-ink3">{es ? ` · ${active.length} activas` : ` · ${active.length} active`}</span></>} />
 
-            <Section tone="neutral" title={es ? 'Próximos cobros' : 'Upcoming charges'} action={addBtn}>
+            <Section tone="neutral" title={es ? 'Próximos cobros' : 'Upcoming charges'} action={addBtn} testId="subscriptions-list">
                 {active.length === 0 && <EmptyState icon={KxSubscriptions} text={es ? 'Aún no has añadido suscripciones.' : "You haven't added any subscriptions yet."}
                     action={es ? 'Añadir suscripción' : 'Add subscription'} onAction={onAdd} />}
                 {active.map((s) => (
@@ -127,7 +127,7 @@ export default function SubscriptionsPage() {
             </div>
 
             <Sheet open={!!draft} onOpenChange={(v) => !v && setDraft(null)}>
-                <SheetContent side="bottom" className="kx-scope max-h-[88dvh] overflow-y-auto rounded-t-3xl border-kx-line bg-kx-sheet">
+                <SheetContent side="bottom" data-testid="subscription-dialog" className="kx-scope max-h-[88dvh] overflow-y-auto rounded-t-3xl border-kx-line bg-kx-sheet">
                     {draft && (
                         <form className="mx-auto max-w-xl space-y-3.5 pb-4" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(draft); }}>
                             <SheetHeader className="text-left">
@@ -137,10 +137,10 @@ export default function SubscriptionsPage() {
                                 <SheetDescription className="text-kx-ink2">{es ? 'Nombre, monto, cada cuánto y qué tarjeta la paga.' : 'Name, amount, how often and which card pays it.'}</SheetDescription>
                             </SheetHeader>
                             <label className="block space-y-1.5"><span className="kx-label">{es ? 'Nombre' : 'Name'}</span>
-                                <input className={field} value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Netflix" /></label>
+                                <input data-testid="subscription-name" className={field} value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Netflix" /></label>
                             <div className="grid grid-cols-2 gap-3">
                                 <label className="block space-y-1.5"><span className="kx-label">{es ? 'Monto' : 'Amount'}</span>
-                                    <input className={`${field} kx-num`} type="number" inputMode="decimal" min="0" step="0.01" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
+                                    <input data-testid="subscription-amount" className={`${field} kx-num`} type="number" inputMode="decimal" min="0" step="0.01" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
                                 <label className="block space-y-1.5"><span className="kx-label">{es ? 'Cada' : 'Every'}</span>
                                     <select className={field} value={draft.frequency} onChange={(e) => setDraft({ ...draft, frequency: e.target.value as Freq })}>
                                         <option value="monthly">{es ? 'Mes' : 'Month'}</option>
@@ -149,13 +149,13 @@ export default function SubscriptionsPage() {
                                     </select></label>
                             </div>
                             <label className="block space-y-1.5"><span className="kx-label">{es ? 'Próximo cobro' : 'Next charge'}</span>
-                                <input className={field} type="date" value={draft.next_charge_date} onChange={(e) => setDraft({ ...draft, next_charge_date: e.target.value })} /></label>
+                                <input data-testid="subscription-next" className={field} type="date" value={draft.next_charge_date} onChange={(e) => setDraft({ ...draft, next_charge_date: e.target.value })} /></label>
                             <label className="block space-y-1.5"><span className="kx-label">{es ? 'La paga' : 'Paid with'}</span>
                                 <select className={field} value={draft.account_id} onChange={(e) => setDraft({ ...draft, account_id: e.target.value })}>
                                     <option value="">{es ? 'Sin asignar' : 'Not set'}</option>
                                     {(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                                 </select></label>
-                            <PrimaryPill type="submit" disabled={!valid || save.isPending}>{es ? 'Guardar' : 'Save'}</PrimaryPill>
+                            <PrimaryPill type="submit" disabled={!valid || save.isPending} testId="subscription-save">{es ? 'Guardar' : 'Save'}</PrimaryPill>
                             {draft.id && draft.status === 'active' && (
                                 <button type="button" onClick={() => cancel.mutate(draft.id!)} disabled={cancel.isPending}
                                     className="kx-press block min-h-[44px] w-full py-2 text-center text-[13.5px] font-semibold text-kx-debt">{es ? 'Cancelar suscripción' : 'Cancel subscription'}</button>

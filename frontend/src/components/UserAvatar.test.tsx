@@ -4,50 +4,27 @@ import { createRoot, type Root } from 'react-dom/client';
 import { UserAvatar } from './UserAvatar';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-let host: HTMLDivElement | null = null;
-let root: Root;
-
-async function render(props: React.ComponentProps<typeof UserAvatar>) {
-    host = document.createElement('div');
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => root.render(<UserAvatar {...props} />));
-    return host;
+let host: HTMLDivElement; let root: Root;
+const $ = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+async function render(url: string | null) {
+    host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => { root.render(<UserAvatar url={url} email="fabian@example.com" />); });
 }
-function unmount() {
-    if (host) { act(() => root.unmount()); document.body.removeChild(host); host = null; }
-}
+afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe('UserAvatar', () => {
-    afterEach(() => unmount());
-
-    it('shows img when avatarUrl is provided', async () => {
-        await render({ avatarUrl: 'https://example.com/avatar.jpg', name: 'Juan Pérez' });
-        expect(host!.querySelector('[data-testid="user-avatar-img"]')).not.toBeNull();
-        expect(host!.querySelector('[data-testid="user-avatar-fallback"]')).toBeNull();
+    it('shows the photo while it loads', async () => {
+        await render('https://lh3.googleusercontent.com/a/photo');
+        expect($('user-avatar-img')).not.toBeNull();
     });
-
-    it('shows initials fallback when no avatarUrl', async () => {
-        await render({ name: 'Juan Pérez' });
-        const fallback = host!.querySelector('[data-testid="user-avatar-fallback"]');
-        expect(fallback).not.toBeNull();
-        expect(fallback!.textContent).toBe('JP');
+    it('an expired photo URL falls back to the initial, not a broken image', async () => {
+        await render('https://lh3.googleusercontent.com/a/expired');
+        await act(async () => { $('user-avatar-img')!.dispatchEvent(new Event('error')); });
+        expect($('user-avatar-img')).toBeNull();
+        expect($('user-avatar-initial')!.textContent).toBe('F');
     });
-
-    it('shows initials fallback when image fails to load (onError)', async () => {
-        await render({ avatarUrl: 'https://expired.example.com/avatar.jpg', name: 'Ana García' });
-        expect(host!.querySelector('[data-testid="user-avatar-img"]')).not.toBeNull();
-        // Simulate image load error
-        const img = host!.querySelector('img')!;
-        await act(async () => img.dispatchEvent(new Event('error')));
-        expect(host!.querySelector('[data-testid="user-avatar-fallback"]')).not.toBeNull();
-        expect(host!.querySelector('[data-testid="user-avatar-fallback"]')!.textContent).toBe('AG');
-        expect(host!.querySelector('[data-testid="user-avatar-img"]')).toBeNull();
-    });
-
-    it('single-word name uses first letter; email prefix works', async () => {
-        await render({ name: 'fabian@test.com' });
-        expect(host!.querySelector('[data-testid="user-avatar-fallback"]')!.textContent).toBe('F');
+    it('without a photo: the initial', async () => {
+        await render(null);
+        expect($('user-avatar-initial')!.textContent).toBe('F');
     });
 });

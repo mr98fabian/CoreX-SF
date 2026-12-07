@@ -104,9 +104,9 @@ export default function AttackPage() {
     const freedomIso = s.freedom ? `${s.freedom.year}-${String(s.freedom.month + 1).padStart(2, '0')}-01` : null;
 
     return (
-        <div className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
+        <div data-testid="plan-page" className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
             <div className="mx-auto max-w-xl space-y-6 px-5 pt-6">
-                <BankHeader title={es ? 'Plan de ataque' : 'Attack plan'} greeting={es ? 'la pantalla de actuar' : 'where you act'} />
+                <BankHeader title={es ? 'Plan de ataque' : 'Attack plan'} greeting={es ? 'la pantalla de actuar' : 'where you act'} titleTestId="plan-heading" />
 
                 {/* §6.4: ONE hero — the debt-free date — then the plan as one vertical line */}
                 {!loading && !s.error && allPaid && (

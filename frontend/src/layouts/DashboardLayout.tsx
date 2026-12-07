@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LogOut, PanelLeft, Sun, Moon, Menu, X } from 'lucide-react';
+import { UserAvatar } from '@/components/UserAvatar';
 import { Button } from '@/components/ui/button';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AppLock } from '@/components/AppLock';
@@ -18,7 +19,6 @@ import OfflineIndicator from '@/components/OfflineIndicator';
 import { SessionTimeoutWarning } from '@/components/SessionTimeoutWarning';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import { OnboardingWizard } from '@/components/OnboardingWizard'
-import { UserAvatar } from '@/components/UserAvatar';
 import { useCelebration } from '@/hooks/useCelebration';
 import { CommanderBadge } from '@/components/CommanderBadge';
 import { useQueryClient } from '@tanstack/react-query';
@@ -112,12 +112,7 @@ export default function DashboardLayout() {
             <div className="border-t border-kx-line p-4 space-y-3">
                 {user && (
                     <div className="flex items-center gap-3 px-2">
-                        <UserAvatar
-                            avatarUrl={user.user_metadata?.avatar_url}
-                            name={user.user_metadata?.full_name || user.email?.[0]?.toUpperCase() || 'U'}
-                            className="h-8 w-8 rounded-full ring-2 ring-kx-line "
-                            fallbackClassName="h-8 w-8 rounded-full bg-kx-raised text-xs font-bold text-kx-ink ring-2 ring-kx-line "
-                        />
+                        <UserAvatar url={user.user_metadata?.avatar_url} email={user.email} />
                         <div className="min-w-0 flex-1">
                             <p className="truncate text-xs font-medium text-kx-ink ">
                                 {user.user_metadata?.full_name || 'User'}

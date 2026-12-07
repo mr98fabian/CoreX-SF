@@ -60,7 +60,7 @@ export function AppMenuSection() {
                 )}
             </div>
             {showCheck && info && (
-                <p className="mt-2 px-4 text-[11px] text-slate-500" data-testid="app-version">KoreX v{info.version_name} ({info.version_code})</p>
+                <p className="mt-2 px-4 text-[11px] text-slate-500" data-testid="app-version">KoreX v{info.version_name}</p>
             )}
         </div>
     );
