@@ -72,6 +72,41 @@ def velocity_preview(req: VelocityPreviewRequest, request: Request):
     }
 
 
+# ── Anonymous funnel counter for /calculadora (misión 37) ─────────────
+# No DB, no personal data: one structured log line per event. The funnel
+# (views → calculates → Play clicks) is measured from the deploy logs.
+
+import logging
+
+_metrics_logger = logging.getLogger("calc_metrics")
+_METRIC_EVENTS = {"view", "calculate", "cta_play", "share"}
+_METRIC_LIMIT = 60        # requests per 5 min per IP (laxer than the preview:
+_metric_hits: dict[str, deque] = defaultdict(deque)  # one visit fires several events)
+calc_metric_counts: dict[str, int] = {e: 0 for e in _METRIC_EVENTS}
+
+
+class CalcMetricRequest(BaseModel):
+    event: str = Field(max_length=16)
+
+
+@router.post("/calc-metric", status_code=204)
+def calc_metric(req: CalcMetricRequest, request: Request):
+    """Anonymous counter for the public calculator funnel. Accepts only a
+    known event name; stores nothing about the person or their numbers."""
+    if req.event not in _METRIC_EVENTS:
+        raise HTTPException(status_code=422, detail="Unknown event")
+    ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    hits = _metric_hits[ip]
+    while hits and now - hits[0] > _RATE_WINDOW_S:
+        hits.popleft()
+    if len(hits) >= _METRIC_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many requests.")
+    hits.append(now)
+    calc_metric_counts[req.event] += 1
+    _metrics_logger.info("calc_metric event=%s", req.event)
+
+
 # ── Plan limits (single source for Settings "Mi plan" and the landing table) ──
 
 @router.get("/plans")
