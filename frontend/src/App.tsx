@@ -26,6 +26,7 @@ const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const ResetPasswordPage = lazy(() => import("@/features/auth/ResetPasswordPage"));
 const TermsOfServicePage = lazy(() => import("@/features/legal/TermsOfServicePage"));
+const CalculadoraPage = lazy(() => import("@/features/calculadora/CalculadoraPage"));
 const PrivacyPolicyPage = lazy(() => import("@/features/legal/PrivacyPolicyPage"));
 const NotFoundPage = lazy(() => import("@/features/error/NotFoundPage"));
 const ConsentPage = lazy(() => import("@/features/oauth/ConsentPage"));
@@ -73,6 +74,8 @@ function AppShell() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/terms" element={<TermsOfServicePage />} />
+                {/* Public debt calculator — funnel trust step (misión 37) */}
+                <Route path="/calculadora" element={<CalculadoraPage />} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 {/* Connect an assistant by link (remote MCP + OAuth) */}
                 <Route path="/conecta" element={<ConectaPage />} />
