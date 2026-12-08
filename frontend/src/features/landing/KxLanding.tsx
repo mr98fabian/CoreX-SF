@@ -116,6 +116,16 @@ export default function KxLanding() {
                         </button>
                     </div>
                     <p className="mt-3 text-xs text-kx-ink3">{es ? 'Sin registro para calcular. Las cifras son estimaciones.' : 'No signup to calculate. Figures are estimates.'}</p>
+                    <a
+                        href="https://play.google.com/store/apps/details?id=com.korexf.app"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="play-badge"
+                        className="mt-5 inline-flex items-center gap-2 rounded-xl border border-kx-line px-4 py-2.5 text-sm font-semibold text-kx-ink hover:bg-kx-raised transition-colors"
+                    >
+                        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true" fill="currentColor"><path d="M3.18 23.76A2 2 0 0 1 2 22V2A2 2 0 0 1 3.18.24l11.47 11.76-11.47 11.76zM20.14 13.38l-2.68 1.55-2.65-2.72 2.65-2.71 2.68 1.55a2 2 0 0 1 0 3.33zM5.37 1.17 16.1 12l-2.65 2.72L5.37 1.17z"/></svg>
+                        {es ? 'Descárgala en Google Play' : 'Get it on Google Play'}
+                    </a>
                 </div>
                 <Section tone="neutral" title={es ? 'Datos de ejemplo · María, persona ficticia' : 'Example data · María, a fictional person'}>
                     <dl className="mb-4 grid grid-cols-3 gap-3 border-b border-kx-line pb-4">

@@ -102,6 +102,15 @@ describe('Aviso de actualización del APK', () => {
         expect(banner()).not.toBeNull();
     });
 
+    it('Play Store URL → update button says "Actualizar en Google Play"', async () => {
+        const playManifest = { version_code: 3, version_name: '1.2', apk_url: 'https://play.google.com/store/apps/details?id=com.korexf.app', notas: '' };
+        serve(playManifest);
+        await render();
+        const updateBtn = [...host!.querySelectorAll('button')].find((b) => b.textContent?.includes('Google Play'));
+        expect(updateBtn).not.toBeNull();
+        expect(updateBtn!.textContent).toBe('Actualizar en Google Play');
+    });
+
     it('does not run on web', async () => {
         native = false;
         serve(manifest(9));

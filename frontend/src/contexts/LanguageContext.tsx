@@ -26,7 +26,7 @@ const translations: Record<string, Record<Language, string>> = {
     "app.download": { en: "Download the app", es: "Descargar la app" },
     "app.install": { en: "Install KoreX", es: "Instalar KoreX" },
     "app.installSub": { en: "Home-screen app · works offline", es: "App en tu pantalla de inicio · funciona sin conexión" },
-    "app.downloadSub": { en: "Android · official APK", es: "Android · APK oficial" },
+    "app.downloadSub": { en: "Android · Google Play", es: "Android · Google Play" },
     "app.check": { en: "Check for updates", es: "Buscar actualización" },
     "app.checking": { en: "Checking…", es: "Buscando…" },
     "app.updateTo": { en: "Update to v{v}", es: "Actualizar a v{v}" },

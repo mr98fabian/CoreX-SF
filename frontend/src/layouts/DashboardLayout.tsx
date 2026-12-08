@@ -18,7 +18,7 @@ import InstallPrompt from '@/components/InstallPrompt';
 import OfflineIndicator from '@/components/OfflineIndicator';
 import { SessionTimeoutWarning } from '@/components/SessionTimeoutWarning';
 import { useOnboarding } from '@/hooks/useOnboarding';
-import { OnboardingWizard } from '@/components/OnboardingWizard';
+import { OnboardingWizard } from '@/components/OnboardingWizard'
 import { useCelebration } from '@/hooks/useCelebration';
 import { CommanderBadge } from '@/components/CommanderBadge';
 import { useQueryClient } from '@tanstack/react-query';

@@ -61,6 +61,16 @@ describe('Landing · copy sin competencia (misión 25)', () => {
     });
 });
 
+describe('Landing · Google Play badge (misión lanzamiento-play)', () => {
+    it.each(['es', 'en'] as const)('shows Google Play link with correct href (%s)', async (language) => {
+        const el = await renderLanding(language);
+        const badge = el.querySelector('[data-testid="play-badge"]') as HTMLAnchorElement | null;
+        expect(badge).not.toBeNull();
+        expect(badge!.href).toContain('play.google.com/store/apps/details?id=com.korexf.app');
+        expect(badge!.textContent).toContain(language === 'es' ? 'Google Play' : 'Google Play');
+    });
+});
+
 describe('Landing · María', () => {
     it('quotes her daily interest as pinned by the engine test (13.12 → 2.95 at month 12)', async () => {
         host = document.createElement('div');
