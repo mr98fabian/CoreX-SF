@@ -411,6 +411,7 @@ def mission_accounts_for(session, user_id: str, debts, today=None) -> list:
             statement_minimum=Decimal(str(cut.statement_minimum)) if cut and cut.statement_minimum is not None else None,
             statement_due=cut.statement_due_date if cut else None,
             engine_minimum=account_plan_minimum(a),
+            credit_limit=Decimal(str(a.credit_limit)) if a.credit_limit is not None else None,
         ))
     return out
 

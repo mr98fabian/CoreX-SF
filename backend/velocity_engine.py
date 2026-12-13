@@ -664,11 +664,11 @@ def _cash_plan(
         months[ym]["pagos"] += paid
         return paid
 
-    def post(debt: "MissionAccount", ym: str, grace: bool) -> None:
+    def post(debt: "MissionAccount", ym: str, waive: bool) -> None:
         amount = accrued.get(debt.name, Decimal('0'))
         accrued[debt.name] = Decimal('0')
-        if grace and debt.balance <= 0:
-            months[ym]["interes"] -= amount  # paid in full before the cut: no interest charged
+        if waive:
+            months[ym]["interes"] -= amount  # $0 at the cut, or grace kept: no interest charged
             return
         rounded = amount.quantize(_CENT, rounding=ROUND_HALF_UP)
         debt.balance += rounded
@@ -684,7 +684,7 @@ def _cash_plan(
         # 0) a fixed loan's interest posts on its due day, before the payment
         for debt in state:
             if debt.debt_subtype in FIXED_SUBTYPES and debt.due_day and d.day == min(debt.due_day, n):
-                post(debt, ym, grace=False)
+                post(debt, ym, waive=False)
 
         # 1) the mission decides with the state at the start of the day (it already projects d's flows)
         mission = get_daily_mission(state, cash, shield_target, incomes, expenses, today=d, undated_monthly=undated_monthly)
@@ -776,10 +776,12 @@ def _cash_plan(
         for debt in state:
             if debt.debt_subtype in FIXED_SUBTYPES:
                 if not debt.due_day and d.day == n:
-                    post(debt, ym, grace=False)
+                    post(debt, ym, waive=False)
                 continue
             if debt.closing_day and d.day == min(debt.closing_day, n):
-                post(debt, ym, grace=True)
+                # real grace (bug Amex 2026-12-12): the cycle's interest is waived when the card reports
+                # $0 OR its last statement was paid in full by its due date — not only at $0
+                post(debt, ym, waive=debt.balance <= 0 or card_in_grace(debt, d))
                 debt.last_cut_date, debt.last_cut_reported, debt.paid_since_cut = d, debt.balance, Decimal('0')
                 if debt.balance > 0:
                     minimum = min(plan_minimum(DebtAccount(name=debt.name, balance=debt.balance,
@@ -790,7 +792,7 @@ def _cash_plan(
                 else:
                     debt.statement_minimum, debt.statement_due = None, None
             elif not debt.closing_day and d.day == n:
-                post(debt, ym, grace=True)
+                post(debt, ym, waive=debt.balance <= 0)
         for debt in state:
             if debt.balance > 0:
                 it = debt_daily_interest(debt.balance, debt.interest_rate)
@@ -2201,6 +2203,7 @@ class MissionAccount:
     statement_minimum: Optional[Decimal] = None  # that cut's statement minimum (None = not loaded)
     statement_due: Optional[date] = None         # and its due date
     engine_minimum: Optional[Decimal] = None     # plan_minimum capped (what screens charge); None = min_payment
+    credit_limit: Optional[Decimal] = None       # None / ≤ 0 = no limit known (utilization unknown)
 
 
 def statement_minimum_due(a: MissionAccount, today: date) -> Decimal:
@@ -2238,12 +2241,41 @@ def _next_on_or_after(day: int, ref: date) -> date:
     return _day_in(y, m, day)
 
 
-def _last_before(day: int, ref: date) -> date:
+def _last_on_or_before(day: int, ref: date) -> date:
+    """The most recent cut on or before `ref`: TODAY's cut is the current statement (bug Amex,
+    2026-12-12 — looking only strictly before today turned today's statement into a "cut to $0")."""
     d = _day_in(ref.year, ref.month, day)
-    if d < ref:
+    if d <= ref:
         return d
     y, m = (ref.year - 1, 12) if ref.month == 1 else (ref.year, ref.month - 1)
     return _day_in(y, m, day)
+
+
+def card_in_grace(a: "MissionAccount", today: date) -> bool:
+    """Real grace period: the cycle's purchases carry no interest while the LAST statement was paid
+    in full by its due date. Grace is lost only with a record of a statement (> $0) whose due date
+    already passed with less than its reported balance paid since that cut. No record: in grace —
+    the mission pays every statement in full on its due date ("estado"), which is what keeps it."""
+    if a.last_cut_reported is None or a.last_cut_reported <= 0 or a.paid_since_cut >= a.last_cut_reported:
+        return True
+    due = a.statement_due
+    if due is None and a.due_day and a.last_cut_date:
+        due = _next_on_or_after(a.due_day, a.last_cut_date + timedelta(days=1))
+    return due is None or due >= today
+
+
+def corte_reason(a: "MissionAccount", today: date) -> Optional[str]:
+    """Why a card's next cut is an OBLIGATION (Fabian, 2026-12-12). Only two reasons:
+      "interes"      — reporting $0 saves real interest (APR > 0 and the card is out of grace);
+      "utilizacion"  — the balance is above 10% of the limit (UTIL_LOW_MAX).
+    None: the cut is optional report polish and never goes ahead of the avalanche; the statement
+    it produces is paid in full on its due date."""
+    if a.interest_rate > 0 and not card_in_grace(a, today):
+        return "interes"
+    pct = card_utilization(a.balance, a.credit_limit)
+    if pct is not None and round_utilization(pct) > UTIL_LOW_MAX:
+        return "utilizacion"
+    return None
 
 
 def corte_action_date(cut: date, today: date) -> date:
@@ -2270,16 +2302,35 @@ def _obligation(tipo: str, acc: MissionAccount, monto: Decimal, accion: date, ev
     return {"tipo": tipo, "cuenta": acc.name, "monto": monto, "fecha_accion": accion, "fecha_evento": evento, "copy": copy}
 
 
+def _utilization_corte(acc: MissionAccount, monto: Decimal, accion: date, evento: date) -> Dict:
+    reported = acc.balance - monto
+    o = _obligation("corte", acc, monto, accion, evento)
+    o["motivo"] = "utilizacion"
+    o["copy"] = (f"Baja la {acc.name} a {_usd(reported)} — paga {_usd(monto)} a más tardar el {_fecha_es(accion)} "
+                 f"para que reporte 10% de uso o menos el {_fecha_es(evento)}")
+    return o
+
+
+def _projected_statement(acc: MissionAccount, monto: Decimal, due: date) -> Dict:
+    """The statement the next cut will produce, paid in full on its due date (not before)."""
+    o = _obligation("estado", acc, monto, due, due)
+    o["proyectado"] = True
+    return o
+
+
 def mission_obligations(accounts: List[MissionAccount], today: date, window: int = MISSION_WINDOW_DAYS) -> List[Dict]:
     """The cycle's obligations inside [today, today + window), most urgent first.
 
     - Fixed loans: the contractual payment on its real due_day.
     - Cards, EXCLUSIVE states:
-      (a) after the cut with the statement uncovered: statement = last
-          CutHistory.reported_balance − payments since that cut (no record of
-          this cycle: the full balance), due on due_day;
-      (b) otherwise, before the next cut: the full balance so it reports $0,
-          action date = cut − 2, event = cut.
+      (a) on or after the cut (TODAY's cut is the current statement) with the statement
+          uncovered: statement = last CutHistory.reported_balance − payments since that cut
+          (no record of this cycle: the full balance), due on due_day;
+      (b) otherwise, the next cut (strictly after today). It is an obligation ONLY when
+          corte_reason says so (Fabian, 2026-12-12): "interes" → the full balance so it reports
+          $0, action date = cut − 2; "utilizacion" → just enough so it reports ≤ 10% of the
+          limit. Everything the cut still reports is the next statement, paid in full on its
+          due date ("estado", proyectado) — never earlier, never ahead of the avalanche.
     - Cards with a loaded statement minimum still owed (statement_minimum_due):
       the statement obligation never falls below it; with no statement obligation,
       the minimum is its own obligation ("minimo") on the statement's due date, and
@@ -2298,7 +2349,7 @@ def mission_obligations(accounts: List[MissionAccount], today: date, window: int
             continue
         stmt_min = statement_minimum_due(a, today)
         if a.closing_day and a.due_day:
-            last_close = _last_before(a.closing_day, today)
+            last_close = _last_on_or_before(a.closing_day, today)
             stmt_due = _next_on_or_after(a.due_day, last_close + timedelta(days=1))
             if today <= stmt_due:
                 this_cycle = a.last_cut_date is not None and a.last_cut_date >= last_close - timedelta(days=3)
@@ -2316,9 +2367,24 @@ def mission_obligations(accounts: List[MissionAccount], today: date, window: int
             out.append(_obligation("minimo", a, amount, a.statement_due, a.statement_due))
             rest = a.balance - amount
         if a.closing_day and rest > 0:
-            cut = _next_on_or_after(a.closing_day, today)
-            if cut < end:
-                out.append(_obligation("corte", a, rest, corte_action_date(cut, today), cut))
+            cut = _next_on_or_after(a.closing_day, today + timedelta(days=1))  # today's cut is (a)
+            if cut >= end:
+                continue
+            reason = corte_reason(a, today)
+            if reason == "interes":
+                out.append({**_obligation("corte", a, rest, corte_action_date(cut, today), cut), "motivo": "interes"})
+                continue
+            if reason == "utilizacion":
+                # what the cut would report: the balance, minus the statement minimum if it is paid before
+                reported = rest if stmt_min > 0 and a.statement_due < cut else a.balance
+                down = min(rest, reported - a.credit_limit * UTIL_LOW_MAX / Decimal('100'))
+                if down > 0:
+                    out.append(_utilization_corte(a, down, corte_action_date(cut, today), cut))
+                    rest -= down
+            if a.due_day and rest > 0:
+                due = _next_on_or_after(a.due_day, cut + timedelta(days=1))
+                if due < end:
+                    out.append(_projected_statement(a, rest, due))
     # Contractual due dates first: by event date, then hardness (a loan payment
     # or statement due beats a cut on the same day), then the bigger amount.
     hardness = {"prestamo": 0, "estado": 0, "minimo": 0, "corte": 1}
@@ -2338,7 +2404,10 @@ def _degraded(o: Dict, a: MissionAccount, today: date, end: date) -> Optional[Di
     minimum falls outside the window (nothing to reserve in this cycle)."""
     engine = a.engine_minimum if a.engine_minimum is not None else a.min_payment
     if o["tipo"] == "estado":
-        amount = statement_cycle_minimum(a, today) or min(max(engine - a.paid_since_cut, Decimal('0')), a.balance)
+        if o.get("proyectado"):  # the next statement: its minimum is the engine's, not the current one's
+            amount = min(engine, o["monto"])
+        else:
+            amount = statement_cycle_minimum(a, today) or min(max(engine - a.paid_since_cut, Decimal('0')), a.balance)
         due = o["fecha_evento"]
         copy = (f"No alcanza para pagar todo el estado de la {a.name}: paga el mínimo ({_usd(amount)}) antes del "
                 f"{_fecha_es(due)} y lo demás va a la avalancha")
@@ -2360,6 +2429,15 @@ _HARDNESS = {"prestamo": 0, "estado": 0, "minimo": 0, "corte": 1}
 
 def _obligation_key(o: Dict):
     return (o["fecha_evento"], _HARDNESS[o["tipo"]], -o["monto"])
+
+
+MISSION_URGENT_DAYS = CORTE_LEAD_DAYS  # a payment sent today posts in ~2 days
+
+
+def obligation_is_urgent(o: Dict, today: date) -> bool:
+    """Its action date is today (a cut's is already cut − 2) or its event is close enough that the
+    payment must leave today to post in time. Anything later is a reserve, not today's mission."""
+    return o["fecha_accion"] <= today or (o["fecha_evento"] - today).days <= MISSION_URGENT_DAYS
 
 
 def _day_flows(incomes: List[dict], expenses: List[dict], today: date, window: int) -> List[tuple]:
@@ -2417,8 +2495,9 @@ def get_daily_mission(
     window: int = MISSION_WINDOW_DAYS,
     undated_monthly: Decimal = Decimal('0'),
 ) -> Dict:
-    """Today's single mission: the most urgent obligation; with none in the window, the avalanche
-    attack with what is left after the cycle's reserve.
+    """Today's single mission: an URGENT obligation (obligation_is_urgent); otherwise the avalanche
+    attack with what is left after the cycle's reserve; with no attack, the next obligation.
+    Bug Amex (Fabian, 2026-12-12): a statement due weeks away is reserved, never today's mission.
 
     - Obligations: mission_obligations (loan payments, statements, cuts to $0, statement minimums).
     - D2 (Fabian, 2026-11-24): a card is paid in full (cut to $0 / whole statement) only when the
@@ -2469,6 +2548,13 @@ def get_daily_mission(
             accepted.append(o)
             continue
         degradadas.append({"cuenta": o["cuenta"], "tipo": o["tipo"], "monto_completo": o["monto"]})
+        if o.get("motivo") == "utilizacion":
+            # report polish the cash cannot fund: no paydown before the cut; that money is owed with
+            # the statement the cut produces (decided on its own date, like any other statement)
+            nxt = next((p for p in cards if p.get("proyectado") and p["cuenta"] == o["cuenta"]), None)
+            if nxt is not None:
+                nxt.update(_projected_statement(by_name[o["cuenta"]], nxt["monto"] + o["monto"], nxt["fecha_evento"]))
+            continue
         lesser = _degraded(o, by_name[o["cuenta"]], today, end)
         if lesser is not None:
             accepted.append(lesser)
@@ -2490,16 +2576,22 @@ def get_daily_mission(
         attack = max(Decimal('0'), min(lowest, todays_cash, target.balance, walk["cierres"][0] - shield_target))
         attack = attack.quantize(_CENT, rounding=ROUND_HALF_UP)
 
-    # Headline: the first obligation; the faltante only when it is that very obligation that falls short.
-    mission = None
-    if obligations:
-        first = obligations[0]
+    # Headline (Fabian, 2026-12-12): an URGENT obligation (its date within MISSION_URGENT_DAYS — the
+    # payment must leave today to post in time), else the avalanche attack, else the next obligation.
+    # A statement due weeks away stays in the reserve and never goes ahead of the avalanche.
+    # The faltante is the headline only when it is that very obligation that falls short.
+    avalancha = None
+    if attack > 0:
+        avalancha = {"tipo": "avalancha", "cuenta": target.name, "monto": attack, "fecha_accion": today,
+                     "fecha_evento": today, "copy": f"Ataca la {target.name} con {_usd(attack)} hoy"}
+    urgent = [o for o in obligations if obligation_is_urgent(o, today)]
+    pending = urgent or ([] if avalancha else obligations)
+    mission = avalancha
+    if pending:
+        first = pending[0]
         same = faltante and (faltante["cuenta"], faltante["obligacion"], faltante["fecha_accion"]) == \
             (first["cuenta"], first["tipo"], first["fecha_accion"])
         mission = faltante if same else first
-    elif attack > 0:
-        mission = {"tipo": "avalancha", "cuenta": target.name, "monto": attack, "fecha_accion": today,
-                   "fecha_evento": today, "copy": f"Ataca la {target.name} con {_usd(attack)} hoy"}
 
     return {
         "mision": mission,

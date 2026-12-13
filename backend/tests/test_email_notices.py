@@ -5,7 +5,7 @@ the language/time-zone sync, and the migration."""
 import json
 import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -17,7 +17,7 @@ import helpers
 import push_engine
 from auth import DEMO_USER_ID, get_current_user_id
 from main import app
-from models import Account, EmailLog, PushDevice, PushLog, Subscription, Transaction, UserSettings
+from models import Account, CutHistory, EmailLog, PushDevice, PushLog, Subscription, Transaction, UserSettings
 
 U = "56565656-5656-4565-a565-565656565656"
 V = "78787878-7878-4787-a787-787878787878"
@@ -61,7 +61,7 @@ def env(monkeypatch):
     yield monkeypatch
     app.dependency_overrides.pop(get_current_user_id, None)
     with Session(database.engine) as s:
-        for model in (EmailLog, PushLog, PushDevice, Transaction, Account, UserSettings, Subscription):
+        for model in (CutHistory, EmailLog, PushLog, PushDevice, Transaction, Account, UserSettings, Subscription):
             for row in s.exec(select(model).where(model.user_id.in_([U, V, DEMO_USER_ID]))).all():
                 s.delete(row)
         s.commit()
@@ -105,6 +105,12 @@ def card(uid=U, name="Visa Oro", balance="430.00", closing=25):
         a = Account(user_id=uid, name=name, type="debt", balance=Decimal(balance), interest_rate=Decimal("24"),
                     min_payment=Decimal("35"), closing_day=closing, debt_subtype="credit_card")
         s.add(a); s.commit(); s.refresh(a)
+        if closing and Decimal(balance) > 0:
+            # bug Amex (2026-12-12): a cut is only an obligation when it saves real interest. This card
+            # revolves (last statement unpaid past its due date), so leaving it at $0 does save interest.
+            s.add(CutHistory(user_id=uid, account_id=a.id, cut_date=DAY - timedelta(days=29),
+                             reported_balance=Decimal(balance), statement_due_date=DAY - timedelta(days=4)))
+            s.commit(); s.refresh(a)
     if Decimal(balance) > 0:
         _cash(uid)
     return a.id

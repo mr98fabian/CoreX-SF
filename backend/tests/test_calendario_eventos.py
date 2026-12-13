@@ -80,7 +80,8 @@ def test_cut_action_date_is_the_missions():
     with Session(database.engine) as s:
         amex = s.exec(select(Account).where(Account.user_id == U, Account.name == "Amex Gold")).first()
         ma = MissionAccount(name=amex.name, balance=D(str(amex.balance)), interest_rate=D(str(amex.interest_rate)),
-                            min_payment=D(str(amex.min_payment)), debt_subtype="credit_card", due_day=10, closing_day=17)
+                            min_payment=D(str(amex.min_payment)), debt_subtype="credit_card", due_day=10, closing_day=17,
+                            credit_limit=D("5000"))  # 34% utilization: the cut is an obligation (bug Amex 2026-12-12)
     [ob] = [o for o in mission_obligations([ma], TODAY) if o["tipo"] == "corte"]
     assert cut_day["cortes"][0]["pagar_antes_de"] == ob["fecha_accion"].isoformat() == "2026-11-15"
     assert corte_action_date(date(2026, 11, 17), TODAY) == ob["fecha_accion"]

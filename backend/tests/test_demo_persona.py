@@ -28,7 +28,7 @@ def _load(client, h):
 # engine's output on a fixed day (the 2026-11-24 audit case), pinned here.
 LANDING_DAY = date(2026, 11, 24)
 MARIA_MONTHS = 15
-MARIA_INTEREST_AVOIDED = 30525
+MARIA_INTEREST_AVOIDED = 30774  # bug Amex 2026-12-12: cuts to 10% utilization, not to $0 (was 30525)
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +57,7 @@ def test_maria_plan_matches_the_landing(client, auth_headers):
 # María's daily-interest line on the landing (KxLanding.tsx EXAMPLE_DAILY_*):
 # "antes" = today's balances, "hoy" = month 12 of her plan (timeline[11]).
 MARIA_DAILY_BEFORE = 13.12
-MARIA_DAILY_MONTH12 = 2.95
+MARIA_DAILY_MONTH12 = 2.81  # was 2.95 before the bug Amex fix
 
 
 def test_maria_daily_interest_matches_the_landing(client, auth_headers):

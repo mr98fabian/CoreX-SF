@@ -197,7 +197,9 @@ def test_caso_real_noviembre_baja_solo_los_pagos_programados(world):
     w = world("caso_real")
     m = _month(w.get("/api/velocity/freedom-path"), w.day)
     assert w.get("/api/dashboard")["mision"]["ataque"] == 0  # 4,803.20 de caja < 6,014.24 de reserva
-    assert abs(m["pagos"] - 1550.74) < CENT, "Tarjeta B 1,476.88 + Tarjeta D 73.86 el 29-nov"
+    # bug Amex (2026-12-12): the Dec 1 cuts are obligations only for utilization, so they bring each card
+    # down to 10% of its limit (B: 1,476.88 − 475.00; D: 73.86 − 62.50), not to $0
+    assert abs(m["pagos"] - 1013.24) < CENT, "Tarjeta B 1,001.88 + Tarjeta D 11.36 el 29-nov"
 
 
 @pytest.mark.parametrize("persona", ALL)

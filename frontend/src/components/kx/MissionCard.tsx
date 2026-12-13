@@ -15,6 +15,8 @@ export interface DailyMission {
     fecha_accion: string;
     fecha_evento: string;
     obligacion?: 'corte' | 'estado' | 'minimo' | 'prestamo';
+    /** Why a cut is an obligation: 'interes' → to $0; 'utilizacion' → down to 10% of the limit only */
+    motivo?: 'interes' | 'utilizacion';
     copy?: string;
 }
 export interface MissionResult { mision: DailyMission | null; faltante?: DailyMission | null; reserva: number; ataque: number; objetivo: string | null }
@@ -38,7 +40,10 @@ export function MissionCard({ mission, faltante, es, action: cta }: { mission: D
 
     const [title, body] = (() => {
         switch (mission.tipo) {
-            case 'corte': return es
+            case 'corte': if (mission.motivo === 'utilizacion') return es
+                ? [`Baja la ${X} al 10% de uso`, <>Paga {$} a más tardar el {fmt(mission.fecha_accion)} para que reporte 10% de uso o menos el {fmt(mission.fecha_evento)}.</>]
+                : [`Bring ${X} down to 10% use`, <>Pay {$} by {fmt(mission.fecha_accion)} so it reports 10% use or less on {fmt(mission.fecha_evento)}.</>];
+            return es
                 ? [`Deja la ${X} en $0`, <>Paga {$} a más tardar el {fmt(mission.fecha_accion)} para que reporte $0 el {fmt(mission.fecha_evento)}.</>]
                 : [`Take ${X} to $0`, <>Pay {$} by {fmt(mission.fecha_accion)} so it reports $0 on {fmt(mission.fecha_evento)}.</>];
             case 'estado': return es
