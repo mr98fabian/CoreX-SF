@@ -8,6 +8,7 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: 'https://test.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+      VITE_REVENUECAT_IOS_KEY: 'appl_test_key',
     },
     include: ['src/**/*.test.{ts,tsx}'],
     // kx.css / index.css are read with ?raw by the motion-token and design-guard tests

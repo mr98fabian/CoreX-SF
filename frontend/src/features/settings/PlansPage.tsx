@@ -3,8 +3,9 @@
  * two commercial plans — Gratis and KoreX Anual — from lib/pricing.ts. Checkout is the Stripe
  * annual price only (POST /api/subscriptions/checkout, plan=freedom, annual).
  * Founder or a current gift (checkout_hidden): state only, nothing to buy.
- * Android build (lib/billing → google_play): Play Billing instead, with Play's localized price,
- * "Restaurar compras" and "Gestionar en Google Play"; that branch never calls the web (Stripe) checkout.
+ * Store builds (lib/billing → google_play / apple_iap): Play Billing or Apple IAP instead, with
+ * the store's localized price, "Restaurar compras" and "Gestionar en <tienda>"; those branches
+ * never call the web (Stripe) checkout and never name the other platform's store.
  */
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -16,9 +17,9 @@ import { AmberRule, BankHeader, StatePhrase } from '@/components/kx';
 import { PlanCards } from '@/components/kx/PlanCards';
 import { longDate, planLabel, type SubStatus } from '@/lib/planLimits';
 import { PAID_KEYS, PAID_PLAN_ID } from '@/lib/pricing';
-import { getBillingProvider } from '@/lib/billing';
-import { playButtonLabel, usePlayBilling } from '@/hooks/usePlayBilling';
-import { PlayStoreActions } from '@/components/PlayStoreActions';
+import { isStoreBilling } from '@/lib/billing';
+import { storeButtonLabel, useStoreBilling } from '@/hooks/useStoreBilling';
+import { StoreActions } from '@/components/StoreActions';
 
 function stateLine(st: SubStatus, es: boolean): string {
     if (st.source === 'demo') return es ? 'Estás en la demo: todo abierto para probar, sin IA.' : "You're in the demo: everything open to try, no AI.";
@@ -40,15 +41,15 @@ export default function PlansPage() {
 
     const loadStatus = () => { apiFetch<SubStatus>('/api/subscriptions/status').then(setSt).catch(() => undefined); };
     useEffect(loadStatus, []);
-    const onPlay = getBillingProvider() === 'google_play';
-    const play = usePlayBilling({ enabled: onPlay, onActivated: loadStatus });
+    const onStore = isStoreBilling();
+    const store = useStoreBilling({ enabled: onStore, onActivated: loadStatus });
 
     const choose = async () => {
         if (isDemo) {
             toast({ title: es ? 'Crea tu cuenta para elegir un plan' : 'Create your account to choose a plan' });
             return;
         }
-        if (onPlay) return play.buy(); // Google Play: no path to the web checkout in the Android build
+        if (onStore) return store.buy(); // store build: no path to the web (Stripe) checkout
         setBusy(PAID_PLAN_ID);
         try {
             const { checkout_url } = await apiFetch<{ checkout_url: string }>('/api/subscriptions/checkout', {
@@ -72,14 +73,14 @@ export default function PlansPage() {
                         {stateLine(st, es)}
                     </p>
                 )}
-                {!st?.checkout_hidden && (onPlay ? (
-                    <PlanCards currentPlan={st?.plan} onChoose={choose} busy={play.phase !== 'idle' ? PAID_PLAN_ID : null}
-                        ctaLabel={() => playButtonLabel(play, t)}
-                        store={{ price: play.priceText, trialLine: play.trialLine, footer: t('billing.footer') }} />
+                {!st?.checkout_hidden && (onStore ? (
+                    <PlanCards currentPlan={st?.plan} onChoose={choose} busy={store.phase !== 'idle' ? PAID_PLAN_ID : null}
+                        ctaLabel={() => storeButtonLabel(store, t)}
+                        store={{ price: store.priceText, trialLine: store.trialLine, footer: store.footer }} />
                 ) : (
                     <PlanCards currentPlan={st?.plan} onChoose={choose} busy={busy} />
                 ))}
-                {onPlay && !st?.checkout_hidden && <PlayStoreActions play={play} storeSource={st?.store_source} />}
+                {onStore && !st?.checkout_hidden && <StoreActions store={store} storeSource={st?.store_source} />}
             </div>
         </div>
     );

@@ -21,6 +21,7 @@ interface AuthContextType {
     /** Signed in through a password-reset link: the new password is still to be set. */
     isRecovery: boolean;
     signInWithGoogle: () => Promise<void>;
+    signInWithApple: () => Promise<void>;
     signInWithPassword: (email: string, password: string) => Promise<void>;
     signUp: (email: string, password: string, fullName: string) => Promise<{ confirmEmail: boolean }>;
     resetPassword: (email: string) => Promise<void>;
@@ -133,6 +134,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error;
     }, []);
 
+    // Sign in with Apple (App Review 4.8: ofrecer Google obliga a ofrecer Apple). iOS: the
+    // native sheet + signInWithIdToken — no browser, no redirect. Web: OAuth like Google, only
+    // reachable when VITE_APPLE_WEB_LOGIN=true (LoginPage hides it otherwise).
+    const signInWithApple = useCallback(async () => {
+        if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
+            const { nativeAppleAuthorize } = await import('@/lib/appleAuth');
+            const cred = await nativeAppleAuthorize();
+            const { data, error } = await supabase.auth.signInWithIdToken({
+                provider: 'apple', token: cred.identityToken, nonce: cred.rawNonce,
+            });
+            if (error) throw error;
+            // Apple sends the name ONLY on the first authorization and it's not inside the
+            // token (a private-relay email says nothing useful): keep it or it's lost forever.
+            if (cred.fullName && !data.user?.user_metadata?.full_name) {
+                await supabase.auth.updateUser({ data: { full_name: cred.fullName } }).catch(() => undefined);
+            }
+            return;
+        }
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'apple',
+            options: { redirectTo: window.location.origin },
+        });
+        if (error) throw error;
+    }, []);
+
     const signInWithPassword = useCallback(async (email: string, password: string) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -205,7 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
         <AuthContext.Provider value={{
             user, session, loading, isDemo, isRecovery,
-            signInWithGoogle, signInWithPassword, signUp, resetPassword, updatePassword,
+            signInWithGoogle, signInWithApple, signInWithPassword, signUp, resetPassword, updatePassword,
             signInAsDemo, signOut,
         }}>
             {children}

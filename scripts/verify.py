@@ -82,6 +82,29 @@ def npx() -> str:
     return shutil.which("npx") or shutil.which("npx.cmd") or "npx"
 
 
+_node_options: str | None = None
+
+
+def node_options() -> str:
+    """Node >= 25 ships the WebStorage globals (localStorage) on by default; they collide with
+    jsdom's and ~130 vitest tests fail without having changed. The off-flag exists since Node 22
+    (a no-op there) but an older Node would refuse to start with it, so it's gated by version.
+    CI (Node 24) and the checks that don't run node are unaffected."""
+    global _node_options
+    if _node_options is not None:
+        return _node_options
+    existing = os.environ.get("NODE_OPTIONS", "")
+    _node_options = existing
+    try:
+        out = subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip()
+        major = int(out.lstrip("v").split(".")[0])
+    except Exception:
+        return _node_options
+    if major >= 22 and "--no-experimental-webstorage" not in existing:
+        _node_options = (existing + " --no-experimental-webstorage").strip()
+    return _node_options
+
+
 def checks() -> list[tuple[str, list[str], Path]]:
     py = backend_python()
     return [
@@ -103,7 +126,8 @@ def known_failures() -> set[str]:
 def run(name: str, cmd: list[str], cwd: Path) -> tuple[bool, str, float]:
     env = dict(os.environ, PYTHONIOENCODING="utf-8", ENVIRONMENT="development",
                # never the production URL that backend/.env holds: tests use in-memory SQLite
-               DATABASE_URL="sqlite://", CI=os.environ.get("CI", "1"))
+               DATABASE_URL="sqlite://", CI=os.environ.get("CI", "1"),
+               NODE_OPTIONS=node_options())
     t0 = time.monotonic()
     try:
         p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")

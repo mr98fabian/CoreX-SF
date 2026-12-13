@@ -72,7 +72,7 @@ export function usePlayBilling({ enabled, onActivated }: { enabled: boolean; onA
             for (const p of purchases) {
                 try { granted = (await verifyPlayPurchase(p)).granted || granted; } catch { /* next token */ }
             }
-            toast({ title: granted ? t('billing.restored') : t('billing.nothingToRestore') });
+            toast({ title: granted ? t('billing.restored') : t('billing.nothingToRestore').replace('{store}', 'Google Play') });
             if (granted) await refresh();
         } catch {
             toast({ title: t('billing.failed'), description: t('billing.failedDesc'), variant: 'destructive' });
@@ -90,7 +90,7 @@ export function usePlayBilling({ enabled, onActivated }: { enabled: boolean; onA
         try {
             const purchase = await PlayBilling.purchase({ productId: PLAY_PRODUCT_ID, accountId: user.id });
             if (purchase.state === 'pending') {
-                toast({ title: t('billing.pending'), description: t('billing.pendingDesc') });
+                toast({ title: t('billing.pending'), description: t('billing.pendingDesc').replace('{store}', 'Google Play') });
                 return;
             }
             setPhase('verifying');
@@ -99,7 +99,7 @@ export function usePlayBilling({ enabled, onActivated }: { enabled: boolean; onA
                 toast({ title: t('billing.active') });
                 await refresh();
             } else {
-                toast({ title: t('billing.notActive'), variant: 'destructive' });
+                toast({ title: t('billing.notActive').replace('{store}', 'Google Play'), variant: 'destructive' });
             }
         } catch (e) {
             const code = playErrorCode(e);
@@ -117,16 +117,8 @@ export function usePlayBilling({ enabled, onActivated }: { enabled: boolean; onA
     }, [isDemo, user, t, toast, refresh, restore]);
 
     // Off the Play flow (web) nothing is computed: the screen keeps its own USD figures
-    const priceText = !enabled ? '' : product?.formattedPrice ?? (unavailable ? t('billing.unavailable') : t('billing.priceLoading'));
+    const priceText = !enabled ? '' : product?.formattedPrice ?? (unavailable ? t('billing.unavailable').replace('{store}', 'Google Play') : t('billing.priceLoading'));
     const trial = playTrialText(product?.trialPeriod ?? null, t);
     const trialLine = trial && product?.formattedPrice ? `${trial}, ${t('billing.then').replace('{price}', product.formattedPrice)}` : null;
     return { product, unavailable, phase, buy, restore, trialLine, priceText };
-}
-
-/** Label of the buy button for the current phase. */
-export function playButtonLabel(play: PlayBillingState, t: (k: string) => string): string {
-    if (play.phase === 'buying') return t('billing.buying');
-    if (play.phase === 'verifying') return t('billing.verifying');
-    if (play.phase === 'restoring') return t('billing.restoring');
-    return play.product?.trialPeriod ? t('billing.start') : t('billing.subscribe');
 }

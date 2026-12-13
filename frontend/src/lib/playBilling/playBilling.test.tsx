@@ -21,6 +21,12 @@ vi.mock('@capacitor/core', () => ({
     Capacitor: { isNativePlatform: () => env.native, getPlatform: () => env.platform },
     registerPlugin: () => plugin,
 }));
+// RevenueCat (Apple IAP) must never even be loaded outside iOS: the factory flags any import.
+const rcSdk = vi.hoisted(() => ({ loaded: false }));
+vi.mock('@revenuecat/purchases-capacitor', () => {
+    rcSdk.loaded = true;
+    return { Purchases: { configure: vi.fn(), getOfferings: vi.fn(), purchasePackage: vi.fn(), restorePurchases: vi.fn() } };
+});
 const apiFetch = vi.fn();
 vi.mock('@/lib/api', () => ({ apiFetch: (...a: unknown[]) => apiFetch(...a), API_BASE: '', ApiError: class extends Error {} }));
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'es', t: (k: string) => k, setLanguage: vi.fn() }) }));
@@ -91,6 +97,12 @@ afterEach(() => {
     window.history.pushState({}, '', '/');
 });
 
+function expectNoAppleIap() {
+    expect(rcSdk.loaded).toBe(false); // the lazy import of the RevenueCat SDK never ran
+    expect(calls('/api/subscriptions/apple/verify')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('App Store');
+}
+
 function expectNoWebCheckoutPath() {
     expect(calls('/api/subscriptions/checkout')).toHaveLength(0);
     expect(window.open).not.toHaveBeenCalled();
@@ -98,10 +110,10 @@ function expectNoWebCheckoutPath() {
 }
 
 describe('getBillingProvider', () => {
-    it('is google_play only in the native Android build', () => {
+    it('is google_play on Android, apple_iap on iOS and stripe on the web', () => {
         expect(getBillingProvider()).toBe('google_play');
         env.platform = 'ios';
-        expect(getBillingProvider()).toBe('stripe');
+        expect(getBillingProvider()).toBe('apple_iap'); // decisión 2026-12-12: NUNCA Stripe en iOS
         env.native = false; env.platform = 'web';
         expect(getBillingProvider()).toBe('stripe');
     });
@@ -210,5 +222,42 @@ describe('Web: Stripe checkout', () => {
         expect(byTestId('play-store-actions')).toBeNull();
         expect(document.body.textContent).toContain('Precios en USD');
         expect(plugin.getProductDetails).not.toHaveBeenCalled();
+    });
+});
+
+describe('iOS IAP never leaks into Android or the web', () => {
+    it('Android: Plans, UpgradeModal and Settings buy through Play with Play\'s price; RevenueCat is never loaded', async () => {
+        await render(<UpgradeModal open onOpenChange={() => undefined} />);
+        expect(byTestId('upgrade-paid')!.textContent).toContain('MX$1,799.00');
+        await click(buttonWith('billing.start'));
+        expect(plugin.purchase).toHaveBeenCalledTimes(1);
+        expectNoAppleIap();
+        act(() => root!.unmount()); root = null; document.body.replaceChildren();
+
+        await render(<PlansPage />);
+        expect(document.body.textContent).toContain('MX$1,799.00');
+        expectNoAppleIap();
+        act(() => root!.unmount()); root = null; document.body.replaceChildren();
+
+        window.history.pushState({}, '', '/dashboard/settings?section=subscription');
+        await render(<SettingsPage />);
+        expect(byTestId('play-store-actions')).toBeTruthy();
+        expectNoAppleIap();
+        expectNoWebCheckoutPath();
+    });
+
+    it('web: Stripe at $100 USD, no store buttons, RevenueCat never loaded', async () => {
+        env.native = false; env.platform = 'web';
+        await render(<UpgradeModal open onOpenChange={() => undefined} />);
+        expect(byTestId('upgrade-paid')!.textContent).toContain('$100.00');
+        await click(buttonWith('Empezar prueba gratis'));
+        expect(calls('/api/subscriptions/checkout')).toHaveLength(1);
+        expectNoAppleIap();
+        act(() => root!.unmount()); root = null; document.body.replaceChildren();
+
+        await render(<PlansPage />);
+        expect(byTestId('play-store-actions')).toBeNull();
+        expect(document.body.textContent).toContain('Precios en USD');
+        expectNoAppleIap();
     });
 });
