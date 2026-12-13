@@ -1,0 +1,4 @@
+# Capturas crudas del simulador (~23 MB): son la entrada de componer.swift y se
+# regeneran con capturas/herramientas/capturar.sh + la demo. En git solo van las
+# finales de tienda/ (las que se suben a App Store Connect).
+capturas/crudas/
