@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 // ─── Supported Languages ────────────────────────────────────────────
 type Language = "en" | "es";
@@ -1070,6 +1070,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         // Spanish first: only an explicit earlier choice of English overrides it
         return (stored === "en" ? "en" : "es") as Language;
     });
+
+    // <html lang> follows the visible language (index.html ships "es", the default)
+    useEffect(() => {
+        document.documentElement.lang = language;
+    }, [language]);
 
     const setLanguage = (lang: Language) => {
         setLanguageState(lang);

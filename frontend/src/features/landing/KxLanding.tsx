@@ -6,8 +6,8 @@
  * comparisons with other programs (decided 2026-11-14).
  * Wide on desktop, one column on mobile.
  */
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, ListChecks, Wallet } from 'lucide-react';
 import { MoneyAmount } from '@/components/MoneyAmount';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -44,6 +44,11 @@ export default function KxLanding() {
     usePageTitle(es ? 'Tu deuda, pintada en el tiempo' : 'Your debt, painted on time');
     const navigate = useNavigate();
     const [calcOpen, setCalcOpen] = useState(false);
+    // /planes is the landing opened at its plans section (shareable pricing URL)
+    const { pathname } = useLocation();
+    useEffect(() => {
+        if (pathname === '/planes') document.getElementById('planes')?.scrollIntoView();
+    }, [pathname]);
 
     const months = useMemo(() => {
         const now = new Date();

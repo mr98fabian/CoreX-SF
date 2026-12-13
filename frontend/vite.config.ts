@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import pkg from './package.json'
+import { SEO_PAGES, buildSeoFiles, renderSeoHead } from './src/seo/pages'
 
 // Auto-generated build metadata — updates on every deploy/build
 const buildDate = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
@@ -35,11 +36,36 @@ function versionJsonPlugin(): Plugin {
   }
 }
 
+/**
+ * Per-route HTML for crawlers and link previews (src/seo/pages.ts is the source).
+ * Dev/build: index.html gets the home head. After the build: one HTML per public route,
+ * app.html (noindex shell for private routes), 404.html, sitemap.xml and robots.txt.
+ */
+function seoPagesPlugin(): Plugin {
+  return {
+    name: 'seo-pages',
+    transformIndexHtml(html) {
+      return html.replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->/, renderSeoHead(SEO_PAGES[0]))
+    },
+    closeBundle() {
+      const outDir = path.resolve(__dirname, 'dist')
+      const indexFile = path.join(outDir, 'index.html')
+      if (!fs.existsSync(indexFile)) return // dev server / non-build bundles
+      const lastmod = new Date().toISOString().slice(0, 10)
+      for (const [file, content] of buildSeoFiles(fs.readFileSync(indexFile, 'utf-8'), lastmod)) {
+        fs.writeFileSync(path.join(outDir, file), content)
+      }
+      console.log(`  ✅ seo-pages: ${SEO_PAGES.length} public pages + app.html, 404.html, sitemap.xml, robots.txt`)
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     versionJsonPlugin(),
+    seoPagesPlugin(),
   ],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

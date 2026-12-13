@@ -52,6 +52,9 @@ export default function NotFoundPage() {
                     {c.back}
                 </button>
             </div>
+            <Link to="/calculadora" className="relative z-10 mt-6 text-sm text-kx-ink2 underline underline-offset-4 hover:text-kx-ink">
+                {c.calc}
+            </Link>
 
             {/* Footer brand */}
             <div className="absolute bottom-8 z-10">
