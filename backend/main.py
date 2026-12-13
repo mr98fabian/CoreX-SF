@@ -136,7 +136,7 @@ def health():
 
 # ── Register Routers ─────────────────────────────────────────
 ROUTERS = ["accounts", "cashflow", "dashboard", "strategy", "transactions",
-           "demo", "analytics", "subscriptions", "google_play", "settings_api", "public", "tokens", "sync", "recurring", "webauthn_lock", "coach", "house", "goals", "cuts", "engagement", "codes", "admin", "calendar", "oauth", "account", "push"]
+           "demo", "analytics", "subscriptions", "google_play", "apple_iap", "settings_api", "public", "tokens", "sync", "recurring", "webauthn_lock", "coach", "house", "goals", "cuts", "engagement", "codes", "admin", "calendar", "oauth", "account", "push"]
 for mod in ROUTERS:
     app.include_router(__import__(f"routers.{mod}", fromlist=["router"]).router)
 

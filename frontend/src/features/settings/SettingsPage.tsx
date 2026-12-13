@@ -32,9 +32,9 @@ import { useOnboarding } from "@/hooks/useOnboarding";
 import { ConnectAI } from "@/components/ConnectAI";
 import { PushToggleRow } from "@/components/PushToggleRow";
 import { EmailToggleRow } from "@/components/EmailToggleRow";
-import { getBillingProvider } from "@/lib/billing";
-import { playButtonLabel, usePlayBilling } from "@/hooks/usePlayBilling";
-import { PlayStoreActions } from "@/components/PlayStoreActions";
+import { isStoreBilling } from "@/lib/billing";
+import { storeButtonLabel, useStoreBilling } from "@/hooks/useStoreBilling";
+import { StoreActions } from "@/components/StoreActions";
 import { useInstalledVersion } from "@/hooks/useInstalledVersion";
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -162,10 +162,10 @@ export default function SettingsPage() {
     const [interestTick, setInterestTick] = useState(0);
     const [upgrading, setUpgrading] = useState<string | null>(null);
     const { toast } = useToast();
-    // Android build: Google Play Billing; that branch never calls the web (Stripe) checkout
-    const onPlay = getBillingProvider() === 'google_play';
-    const play = usePlayBilling({
-        enabled: onPlay,
+    // Store builds (Play / App Store): the store bills; those branches never call the web (Stripe) checkout
+    const onStore = isStoreBilling();
+    const store = useStoreBilling({
+        enabled: onStore,
         onActivated: () => { fetchSubStatus().then((st) => { if (st) { setSubStatus(st); setActivePlan(st.plan); } }); },
     });
 
@@ -981,12 +981,12 @@ export default function SettingsPage() {
                     <p data-testid="checkout-hidden" className="rounded-md border border-kx-line p-4 text-center text-sm text-kx-ink3">
                         {language === 'es' ? 'Incluido en tu acceso: no hay nada que comprar.' : 'Included in your access: nothing to buy.'}
                     </p>
-                ) : onPlay ? (
+                ) : onStore ? (
                     <div className="kx-scope mx-auto max-w-xl space-y-4">
-                        <PlanCards currentPlan={currentPlan} busy={play.phase !== 'idle' ? PAID_PLAN_ID : null} onChoose={() => play.buy()}
-                            ctaLabel={() => playButtonLabel(play, t)}
-                            store={{ price: play.priceText, trialLine: play.trialLine, footer: t('billing.footer') }} />
-                        <PlayStoreActions play={play} storeSource={subStatus?.store_source} />
+                        <PlanCards currentPlan={currentPlan} busy={store.phase !== 'idle' ? PAID_PLAN_ID : null} onChoose={() => store.buy()}
+                            ctaLabel={() => storeButtonLabel(store, t)}
+                            store={{ price: store.priceText, trialLine: store.trialLine, footer: store.footer }} />
+                        <StoreActions store={store} storeSource={subStatus?.store_source} />
                     </div>
                 ) : (
                     <div className="kx-scope mx-auto max-w-xl">

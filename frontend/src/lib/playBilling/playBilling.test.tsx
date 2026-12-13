@@ -98,10 +98,10 @@ function expectNoWebCheckoutPath() {
 }
 
 describe('getBillingProvider', () => {
-    it('is google_play only in the native Android build', () => {
+    it('is google_play on Android, apple_iap on iOS and stripe on the web', () => {
         expect(getBillingProvider()).toBe('google_play');
         env.platform = 'ios';
-        expect(getBillingProvider()).toBe('stripe');
+        expect(getBillingProvider()).toBe('apple_iap'); // decisión 2026-12-12: NUNCA Stripe en iOS
         env.native = false; env.platform = 'web';
         expect(getBillingProvider()).toBe('stripe');
     });
