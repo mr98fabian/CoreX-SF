@@ -24,7 +24,8 @@ import { VelocityCalculatorModal } from './VelocityCalculatorModal';
 // figures below are the engine's own output for her data, pinned by
 // backend/tests/test_demo_persona.py. Always shown labeled "Datos de ejemplo".
 const EXAMPLE_START = 18400;
-// Misión 17: from THE cash route (debt_path) on 2026-11-24, D1-D4 applied.
+// Misión 17: from THE cash route (debt_path) on 2026-11-24, D1-D4 applied;
+// recomputed after the bug Amex fix (2026-12-12) and pinned as MARIA_TIMELINE.
 const EXAMPLE_TIMELINE = [17868, 15669, 14479, 13449, 12396, 11319, 10219, 9094, 7944, 6769, 5569, 4344, 3094, 1760, 459, 0];
 const EXAMPLE_MONTHS = 15;
 const EXAMPLE_INTEREST_AVOIDED = 30774; // vs paying only the minimums (engine estimate)
@@ -71,7 +72,7 @@ export default function KxLanding() {
 
     const facts = [
         { t: es ? `${ANNUAL_PRICE} dólares al año ${taxNote(true)}` : `${ANNUAL_PRICE} dollars a year ${taxNote(false)}`, d: es ? `Precio publicado abajo. Empiezas gratis, con ${TRIAL_DAYS} días de prueba, y cancelas cuando quieras.` : `Price listed below. Start free, with a ${TRIAL_DAYS}-day trial, cancel anytime.` },
-        { t: es ? 'Apunta a $0 en cada corte' : 'Aiming for $0 at every statement', d: es ? 'Método avalancha: primero la deuda de interés más alto, y el cierre a $0 siempre que el efectivo del mes lo cubra.' : "Avalanche method: highest interest first, and a $0 closing whenever the month's cash covers it." },
+        { t: es ? 'Avalancha estricta' : 'Strict avalanche', d: es ? 'Primero la deuda de interés más alto. Cada estado de cuenta se paga completo a su vencimiento, y el corte solo se adelanta si ahorra interés o baja un uso alto.' : 'Highest interest first. Each statement is paid in full by its due date, and a card is paid before it closes only if that saves interest or lowers high utilization.' },
         { t: es ? 'Hecho en español' : 'Built in Spanish', d: es ? 'Pensado en español desde el primer día, no traducido después.' : 'Designed in Spanish from day one, not translated later.' },
         { t: es ? 'Funciona con tu IA' : 'Works with your AI', d: es ? 'Conecta tu asistente de IA para que registre pagos y te explique tu plan.' : 'Connect your AI assistant to log payments and explain your plan.' },
     ];
@@ -137,7 +138,7 @@ export default function KxLanding() {
                     <p data-testid="maria-daily" className="mt-3 text-[13px] text-kx-ink2">
                         {es ? 'Su deuda le cobraba ' : 'Her debt charged her '}<MoneyAmount value={EXAMPLE_DAILY_BEFORE} />{es ? ' cada día. A los 12 meses de su plan: ' : ' every day. After 12 months on her plan: '}<MoneyAmount value={EXAMPLE_DAILY_MONTH12} />.
                     </p>
-                    <p className="mt-3 text-xs text-kx-ink3">{es ? 'Ejemplo calculado por el motor de KoreX con los datos de María. Interés evitado frente a pagar solo los mínimos. Estimaciones, no promesas.' : "Example computed by KoreX's engine from María's data. Interest avoided vs paying only the minimums. Estimates, not promises."}</p>
+                    <p data-testid="maria-note" className="mt-3 text-xs text-kx-ink3">{es ? 'Ejemplo calculado por el motor de KoreX con los datos de María. Interés evitado frente a pagar solo los mínimos. Supone pagos a tiempo y sin deuda nueva; tus resultados dependen de tus ingresos y gastos. Estimaciones, no promesas.' : "Example computed by KoreX's engine from María's data. Interest avoided vs paying only the minimums. Assumes on-time payments and no new debt; your results depend on your income and spending. Estimates, not promises."}</p>
                 </Section>
             </section>
 

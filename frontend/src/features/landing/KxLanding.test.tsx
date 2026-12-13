@@ -30,7 +30,7 @@ async function renderLanding(language: 'es' | 'en' = 'es'): Promise<HTMLDivEleme
 const sectionOf = (el: HTMLElement, label: string): HTMLElement =>
     [...el.querySelectorAll('p.kx-label')].find((p) => p.textContent === label)!.closest('section')!;
 
-// Misión 25: no competitors by name, no "2 months free" (annual-only), $0 at closing is a goal (rule D2).
+// Misión 25: no competitors by name, no "2 months free" (annual-only). PR #45: strict avalanche, no "$0 at every cut".
 describe('Landing · copy sin competencia (misión 25)', () => {
     it.each(['es', 'en'] as const)('Nuestra historia sin competidores (%s)', async (language) => {
         const el = await renderLanding(language);
@@ -50,14 +50,16 @@ describe('Landing · copy sin competencia (misión 25)', () => {
         expect(el.textContent).not.toMatch(banned);
     });
 
+    // Bug Amex (PR #45): the engine no longer aims every card at $0 at its cut.
     it.each([
-        ['es', 'Apunta a $0 en cada corte', 'Método avalancha: primero la deuda de interés más alto, y el cierre a $0 siempre que el efectivo del mes lo cubra.'],
-        ['en', 'Aiming for $0 at every statement', "Avalanche method: highest interest first, and a $0 closing whenever the month's cash covers it."],
-    ] as const)('Hecho: el cero en cada corte es una meta (%s)', async (language, title, desc) => {
+        ['es', 'Avalancha estricta', 'Primero la deuda de interés más alto. Cada estado de cuenta se paga completo a su vencimiento, y el corte solo se adelanta si ahorra interés o baja un uso alto.'],
+        ['en', 'Strict avalanche', 'Highest interest first. Each statement is paid in full by its due date, and a card is paid before it closes only if that saves interest or lowers high utilization.'],
+    ] as const)('Hecho: avalancha estricta, el corte solo se adelanta si ahorra interés o baja el uso (%s)', async (language, title, desc) => {
         const el = await renderLanding(language);
         const heading = [...el.querySelectorAll('h3, h2, p, dt, b, strong')].find((n) => n.textContent === title);
         expect(heading).toBeTruthy();
         expect(el.textContent).toContain(desc);
+        expect(el.textContent).not.toMatch(/\$0 en cada corte|cierre a \$0|\$0 at every statement|\$0 closing/);
     });
 });
 
@@ -72,15 +74,20 @@ describe('Landing · Google Play badge (misión lanzamiento-play)', () => {
 });
 
 describe('Landing · María', () => {
-    it('quotes her daily interest as pinned by the engine test (13.12 → 2.81 at month 12)', async () => {
-        host = document.createElement('div');
-        document.body.appendChild(host);
-        root = createRoot(host);
-        await act(async () => root.render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><KxLanding /></MemoryRouter></QueryClientProvider>));
-        const line = host.querySelector('[data-testid="maria-daily"]')!.textContent;
-        // Same figures as backend/tests/test_demo_persona.py MARIA_DAILY_BEFORE / MARIA_DAILY_MONTH12
+    // Same figures as backend/tests/test_demo_persona.py (MARIA_INTEREST_AVOIDED, MARIA_DAILY_*).
+    it.each([
+        ['es', 'María, persona ficticia', 'Supone pagos a tiempo y sin deuda nueva; tus resultados dependen de tus ingresos y gastos. Estimaciones, no promesas.'],
+        ['en', 'María, a fictional person', 'Assumes on-time payments and no new debt; your results depend on your income and spending. Estimates, not promises.'],
+    ] as const)('engine figures, labeled as a fictional example with visible assumptions (%s)', async (language, label, note) => {
+        const el = await renderLanding(language);
+        const line = el.querySelector('[data-testid="maria-daily"]')!.textContent;
         expect(line).toContain('$13.12');
         expect(line).toContain('$2.81');
-        expect(host.textContent).toContain('María, persona ficticia');
+        const card = el.querySelector('[data-testid="maria-note"]')!.closest('section')!;
+        expect(card.textContent).toContain(label);
+        expect(card.textContent).toContain('$30774.00');
+        expect(card.textContent).toContain(language === 'es' ? '15 meses' : '15 months');
+        expect(el.querySelector('[data-testid="maria-note"]')!.textContent).toContain(note);
+        expect(el.textContent).not.toMatch(/ahorrar[áa]s|you('ll| will) save|garantiz|guarantee/i);
     });
 });
