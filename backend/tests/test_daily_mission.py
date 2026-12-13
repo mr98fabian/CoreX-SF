@@ -33,9 +33,18 @@ def loan(name="Auto", bal="20000", mn="641.12", due=11):
 
 # ── Card states are exclusive ────────────────────────────────
 
-def test_before_the_cut_pay_the_full_balance_by_cut_minus_2():
-    # statement of Oct 21 was due Nov 5 (past): next is the Nov 21 cut
+def test_before_the_cut_in_grace_the_statement_is_paid_in_full_on_its_due_date_not_before():
+    # statement of Oct 21 was due Nov 5 (past): the Nov 21 cut is optional (grace kept, no limit known),
+    # so the cycle owes the statement it produces, in full, on Dec 5 — never a cut to $0 (bug Amex 2026-12-12)
     [o] = mission_obligations([card(closing=21, due=5)], TODAY)
+    assert (o["tipo"], o["monto"], o["fecha_accion"], o["fecha_evento"]) == ("estado", D("1000"), date(2026, 12, 5), date(2026, 12, 5))
+    assert o["proyectado"] is True
+
+
+def test_before_the_cut_out_of_grace_pay_the_full_balance_by_cut_minus_2():
+    # the Oct 21 statement ($1,000) was due Nov 5 and nothing was paid: the card revolves, so a $0 cut saves interest
+    acc = card(closing=21, due=5, last_cut_date=date(2026, 10, 21), last_cut_reported=D("1000"))
+    [o] = mission_obligations([acc], TODAY)
     assert (o["tipo"], o["monto"], o["fecha_accion"], o["fecha_evento"]) == ("corte", D("1000"), date(2026, 11, 19), date(2026, 11, 21))
     assert o["copy"] == "Deja la Chase en $0 — paga a más tardar el 19 de noviembre para que reporte $0 el 21 de noviembre"
 
@@ -54,10 +63,10 @@ def test_after_the_cut_without_cut_history_the_statement_is_the_full_balance():
     assert (o["tipo"], o["monto"]) == ("estado", D("1679.27"))
 
 
-def test_a_zero_cut_covers_the_statement_and_the_card_goes_back_to_corte():
+def test_a_zero_cut_covers_the_statement_and_the_next_cut_is_optional():
+    # in grace: the Dec 5 cut is not an obligation and its statement is due Dec 28, outside the window
     acc = card(closing=5, due=28, last_cut_date=date(2026, 11, 5), last_cut_reported=D("0"))
-    [o] = mission_obligations([acc], TODAY)
-    assert (o["tipo"], o["fecha_evento"]) == ("corte", date(2026, 12, 5))
+    assert mission_obligations([acc], TODAY) == []
 
 
 def test_loan_payment_on_its_real_due_day():
@@ -84,21 +93,29 @@ def test_without_income_there_is_no_attack_and_only_obligations_show():
     assert r["mision"] is None and r["ataque"] == D("0")
 
 
-def test_owner_data_first_obligation_covered_is_the_headline_and_the_cut_that_does_not_fit_degrades():
-    # 10-nov: liquid $1,915.32 · car $641.12 on the 11th · Amex $1,679.27 cut on the 12th.
-    # D2 (Fabian 2026-11-24): above the $1,000 shield only $274.20 is left after the car, so the Amex
-    # cannot be left at $0: the cycle reserves its minimum (due Dec 7) and says so — no "faltante".
+def test_owner_data_first_obligation_covered_is_the_headline_and_the_statement_waits_for_its_due_date():
+    # 10-nov: liquid $1,915.32 · car $641.12 on the 11th · Amex $1,679.27 cut on the 12th (optional: in grace).
+    # Before the bug fix the Nov 12 cut was a "$0 by Nov 10" obligation that did not fit and degraded. Now the
+    # cycle owes the statement that cut produces, in full, on Dec 7; D1 judges it with the cash ON Dec 7
+    # (the Nov 28 payday included), so it is covered: no degrade, no faltante.
     amex = card(name="Amex", bal="1679.27", closing=12, due=7)
     r = get_daily_mission([amex, loan(due=11)], D("1915.32"), D("1000"), INCOME, [], today=TODAY)
-    assert (r["mision"]["tipo"], r["mision"]["cuenta"]) == ("prestamo", "Auto")
-    assert r["faltante"] is None
-    assert r["degradadas"] == [{"cuenta": "Amex", "tipo": "corte", "monto_completo": D("1679.27")}]
+    assert (r["mision"]["tipo"], r["mision"]["cuenta"]) == ("prestamo", "Auto")  # due tomorrow: urgent
+    assert r["faltante"] is None and r["degradadas"] == []
     [m] = [o for o in r["obligaciones"] if o["cuenta"] == "Amex"]
-    assert (m["tipo"], m["degradada"], m["fecha_accion"]) == ("minimo", "corte", date(2026, 12, 7))
-    assert m["copy"].startswith("No alcanza para dejar la Amex en $0 antes del corte del 12 de noviembre")
-    # … and the rest goes to the avalanche, from TODAY's cash only (Fabian 2026-11-25):
-    # 1,915.32 − reserve (car 641.12 + Amex minimum 200) − shield 1,000 = 74.20
-    assert (r["ataque"], r["objetivo"]) == (D("74.20"), "Amex")
+    assert (m["tipo"], m["monto"], m["fecha_accion"]) == ("estado", D("1679.27"), date(2026, 12, 7))
+    # today's attack never counts dated paydays (Fabian 2026-11-25): 1,915.32 − 2,320.39 reserve − shield < 0
+    assert r["ataque"] == D("0")
+
+
+def test_a_statement_the_dated_cash_cannot_cover_degrades_to_its_minimum():
+    # same data without the Nov 28 payday: the Dec 7 statement cannot be paid in full → its minimum
+    amex = card(name="Amex", bal="1679.27", closing=12, due=7)
+    r = get_daily_mission([amex, loan(due=11)], D("1915.32"), D("1000"), [], [], today=TODAY)
+    assert r["degradadas"] == [{"cuenta": "Amex", "tipo": "estado", "monto_completo": D("1679.27")}]
+    [m] = [o for o in r["obligaciones"] if o["cuenta"] == "Amex"]
+    assert (m["tipo"], m["degradada"], m["monto"], m["fecha_accion"]) == ("minimo", "estado", D("200"), date(2026, 12, 7))
+    assert m["copy"].startswith("No alcanza para pagar todo el estado de la Amex: paga el mínimo ($200.00) antes del 7 de diciembre")
 
 
 def test_cash_below_the_first_obligation_makes_the_faltante_the_headline():
@@ -169,8 +186,10 @@ def test_inicio_and_plan_expose_the_same_mission(client):
                       frequency="biweekly", day_of_week=4))
     dash, plan = get(client, "/api/dashboard"), get(client, "/api/strategy/command-center")
     assert dash["mision"] == plan["mision"]
-    assert dash["mision"]["mision"]["tipo"] == "prestamo"
-    assert dash["attack_equity"] == plan["mision"]["ataque"]
+    # the loan is due in 3 days (not urgent): it stays reserved and today's move is the avalanche
+    assert dash["mision"]["obligaciones"][0]["tipo"] == "prestamo"
+    assert dash["mision"]["mision"]["tipo"] == "avalancha"
+    assert dash["attack_equity"] == plan["mision"]["ataque"] > 0
 
 
 def test_biweekly_income_flagged_is_income_counts_in_inicio(client):
@@ -219,15 +238,17 @@ def test_statement_uses_cut_history_minus_payments_recorded_after_it(client):
 def test_loan_due_tomorrow_beats_a_card_cutting_in_two_days():
     t = TODAY
     tomorrow, in_two = t + timedelta(days=1), t + timedelta(days=2)
-    chase = card(closing=in_two.day, due=5)  # cut action = max(today, cut − 2) = today
+    # 50% utilization: the cut is an obligation (down to 10%); action = max(today, cut − 2) = today
+    chase = card(closing=in_two.day, due=5, credit_limit=D("2000"))
     r = get_daily_mission([chase, loan(due=tomorrow.day)], D("10000"), D("1000"), INCOME, [], today=t)
-    assert [o["tipo"] for o in r["obligaciones"]] == ["prestamo", "corte"]
+    assert [o["tipo"] for o in r["obligaciones"]] == ["prestamo", "corte", "estado"]
     assert r["mision"]["tipo"] == "prestamo"
 
 
 def test_owner_like_data_car_on_the_11th_before_the_amex_cut_on_the_12th():
     amex = card(name="Amex Gold", bal="1679.27", closing=12, due=7)  # statement of Oct 12 was due Nov 7 (past)
     r = get_daily_mission([amex, loan(due=11)], D("5000"), D("1000"), INCOME, [], today=date(2026, 11, 10))
-    assert [(o["cuenta"], o["fecha_evento"]) for o in r["obligaciones"]] == [
-        ("Auto", date(2026, 11, 11)), ("Amex Gold", date(2026, 11, 12))]
+    # the Nov 12 cut is optional (grace): what is owed is its statement, in full, on Dec 7
+    assert [(o["cuenta"], o["tipo"], o["fecha_evento"]) for o in r["obligaciones"]] == [
+        ("Auto", "prestamo", date(2026, 11, 11)), ("Amex Gold", "estado", date(2026, 12, 7))]
     assert r["mision"]["cuenta"] == "Auto"

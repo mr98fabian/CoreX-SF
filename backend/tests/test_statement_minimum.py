@@ -80,8 +80,9 @@ def test_the_minimum_obligation_reads_and_the_reserve_includes_it():
 
 def test_minimum_and_cut_in_the_same_window_never_double_count():
     acc = card(closing=25, cut=date(2026, 10, 25), smin="40", sdue=date(2026, 11, 18))
+    acc.credit_limit = D("2000")  # 50%: the cut is an obligation (utilization), down to 10% = $200 reported
     obs = {o["tipo"]: o["monto"] for o in mission_obligations([acc], TODAY)}
-    assert obs == {"minimo": D("40"), "corte": D("960")}
+    assert obs == {"minimo": D("40"), "corte": D("760")}
 
 
 def test_paid_minimum_releases_the_reserve():

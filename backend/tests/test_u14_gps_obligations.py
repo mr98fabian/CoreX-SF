@@ -1,5 +1,6 @@
-"""U-14: the tactical GPS comes out of the daily mission's obligations. Cuts to $0 first,
-dated commitments next, and ONLY the leftover attacks (strict avalanche). If the mission
+"""U-14: the tactical GPS comes out of the daily mission's obligations. Dated commitments
+(statements in full on their due date; a cut only when it saves interest or utilization > 10%)
+and ONLY the leftover attacks (strict avalanche). If the mission
 says attack $0 today, the GPS does not open with an attack."""
 from datetime import date, timedelta
 from decimal import Decimal as D
@@ -31,18 +32,20 @@ def first_index(plan, pred):
     return next((i for i, m in enumerate(plan) if pred(m)), None)
 
 
-def test_cut_in_ten_days_is_paid_before_the_first_attack():
-    # last statement (Oct 23) already due on Nov 10: what is left is the cut to $0 on Nov 23
+def test_an_optional_cut_never_goes_ahead_of_the_avalanche():
+    # bug Amex (2026-12-12): the Visa is in grace and has no known limit, so its Nov 23 cut is optional.
+    # The GPS attacks Upstart (32.3%) first and pays the statement that cut produces IN FULL on its due
+    # date (Dec 10) — never a cut to $0 on Nov 21. Grace kept: the statement is exactly $800, no interest.
     accs = [card("Visa", "800", "22", closing=23, due=10), loan("Upstart", "9000", "32.3", "331", 5)]
     plan = generate_action_plan(accs, [monthly("Nómina", "3000", 1, 15)], [], D("4000"), shield_target=D("500"), start=START)
-    cut_pay = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Visa" and m["obligacion"] == "corte")
+    assert not [m for m in plan if m.get("obligacion") == "corte"]
+    visa = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Visa")
     first_attack = first_index(plan, lambda m: m["type"] == "attack")
-    assert cut_pay is not None and first_attack is not None
-    assert plan[cut_pay]["amount"] == 800.0 and plan[cut_pay]["date"] == "2026-11-21"  # cut 23 − 2
-    # D1 (Fabian 2026-11-24): the cash that matters is the cash ON THE CUT'S DATE, paydays included.
-    # So an attack may happen before the cut, but only with what is left after it: the cut is paid
-    # in full, nothing falls short and the cash never drops under the shield.
-    assert not [m for m in plan if m["type"] == "faltante"], "an attack before the cut ate the cut's money"
+    assert first_attack is not None and first_attack < visa
+    assert (plan[first_attack]["date"], plan[first_attack]["destination"]) == ("2026-11-13", "Upstart")
+    assert (plan[visa]["date"], plan[visa]["amount"], plan[visa]["obligacion"]) == ("2026-12-10", 800.0, "estado")
+    # D1: the attacks before Dec 10 only use what is left after the statement — nothing falls short
+    assert not [m for m in plan if m["type"] == "faltante"], "an attack ate the statement's money"
     assert min(D(str(m["funding_balance_after"])) for m in plan) >= D("500") - D("0.01")
 
 
@@ -73,10 +76,12 @@ def test_owner_like_scenario_no_attack_opens_the_plan_when_the_mission_says_zero
     # payday included); the day-one attack is exactly the mission's, and only the leftover
     day_one = sum(D(str(m["amount"])) for m in plan if m["type"] == "attack" and m["date"] == START.isoformat())
     assert day_one == mission["ataque"]
-    # every cut is paid in full on cut − 2 (Slate 2323 → Nov 19) and no attack ever leaves one uncovered:
-    # the attacks that do happen (after the Nov 15 payday) are only the leftover
-    cut_2323 = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Slate 2323")
-    assert cut_2323 is not None and plan[cut_2323]["date"] == "2026-11-19" and plan[cut_2323]["amount"] == 410.0
+    # bug Amex (2026-12-12): no cut is an obligation here (grace, no known limits), so each statement is
+    # paid in full on its due date (Slate 2323 → Dec 6) and no attack ever leaves one uncovered
+    assert not [m for m in plan if m.get("obligacion") == "corte"]
+    s2323 = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Slate 2323")
+    assert s2323 is not None and plan[s2323]["date"] == "2026-12-06" and plan[s2323]["amount"] == 410.0
+    assert plan[s2323]["obligacion"] == "estado"
     assert not [m for m in plan if m["type"] == "faltante"]
     assert min(D(str(m["funding_balance_after"])) for m in plan) >= D("500") - D("0.01")
     assert all(m["amount"] > 0 for m in plan if m["type"] == "attack")
