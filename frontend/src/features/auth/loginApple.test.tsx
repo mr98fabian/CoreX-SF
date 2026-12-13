@@ -2,7 +2,8 @@
  * «Continuar con Apple» (pedido 2026-12-12; App Review 4.8: si hay Google, debe haber Apple).
  * iOS: the native sheet → supabase.auth.signInWithIdToken with the RAW nonce (Apple got its
  * SHA-256). The name arrives apart from the token, first login only: it must be kept.
- * Android (Play build): the button does not exist. Closing the sheet shows no error.
+ * Android (Play build): the button does not exist. Web (korexf.com): hidden by default until
+ * the Supabase Apple provider exists (VITE_APPLE_WEB_LOGIN=true). Closing the sheet shows no error.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
@@ -37,7 +38,7 @@ vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: '
 
 import { AuthProvider } from './AuthContext';
 import LoginPage from './LoginPage';
-import { sha256Hex, appleFullName, isAppleCanceled } from '@/lib/appleAuth';
+import { sha256Hex, appleFullName, isAppleCanceled, isAppleLoginOffered } from '@/lib/appleAuth';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal('__APP_VERSION__', 'test');
@@ -52,6 +53,8 @@ async function render() {
     await settle();
 }
 const appleBtn = () => document.querySelector('[data-testid="login-apple"]') as HTMLButtonElement | null;
+const googleBtn = () => [...document.querySelectorAll('button')].some((b) => b.textContent?.includes('Continuar con Google'));
+const emailForm = () => !!document.querySelector('input[type="email"]') && !!document.querySelector('input[type="password"]');
 async function click(el: HTMLElement | null) { expect(el).toBeTruthy(); await act(async () => el!.click()); await settle(); }
 
 beforeEach(() => {
@@ -67,13 +70,15 @@ afterEach(() => {
     root = null;
     document.body.replaceChildren();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
 });
 
 describe('Continuar con Apple', () => {
     it('iOS: both buttons exist and Apple goes through the native sheet with the hashed nonce', async () => {
         await render();
         expect(appleBtn()!.textContent).toContain('Continuar con Apple');
-        expect([...document.querySelectorAll('button')].some((b) => b.textContent?.includes('Continuar con Google'))).toBe(true);
+        expect(googleBtn()).toBe(true);
+        expect(emailForm()).toBe(true);
         await click(appleBtn());
         const opts = apple.authorize.mock.calls[0][0];
         expect(opts.clientId).toBe('com.korexf.app');
@@ -101,7 +106,20 @@ describe('Continuar con Apple', () => {
         expect(document.body.textContent).not.toContain('No se pudo iniciar sesión con Apple');
     });
 
-    it('web: the button stays (Supabase OAuth, like Google)', async () => {
+    it('web (korexf.com): NO Apple button by default — Google and correo stay', async () => {
+        // The Supabase Apple provider is not configured yet: a web button would be broken.
+        env.native = false; env.platform = 'web';
+        await render();
+        expect(appleBtn()).toBeNull();
+        expect(googleBtn()).toBe(true);
+        expect(emailForm()).toBe(true);
+        expect(sb.signInWithOAuth).not.toHaveBeenCalled();
+    });
+
+    it('web: only VITE_APPLE_WEB_LOGIN=true turns it on, and then it is Supabase OAuth (no native sheet)', async () => {
+        // Intent of the web flow, kept for the day Supabase → Providers → Apple exists.
+        // This proves the wiring only — the real OAuth round-trip is NOT tested (no provider).
+        vi.stubEnv('VITE_APPLE_WEB_LOGIN', 'true');
         env.native = false; env.platform = 'web';
         await render();
         await click(appleBtn());
@@ -113,11 +131,27 @@ describe('Continuar con Apple', () => {
         env.native = true; env.platform = 'android';
         await render();
         expect(appleBtn()).toBeNull();
-        expect([...document.querySelectorAll('button')].some((b) => b.textContent?.includes('Continuar con Google'))).toBe(true);
+        expect(googleBtn()).toBe(true);
+        expect(emailForm()).toBe(true);
+    });
+
+    it('Android ignores the web flag: still no Apple button', async () => {
+        vi.stubEnv('VITE_APPLE_WEB_LOGIN', 'true');
+        env.native = true; env.platform = 'android';
+        await render();
+        expect(appleBtn()).toBeNull();
     });
 });
 
 describe('appleAuth helpers', () => {
+    it('isAppleLoginOffered: native iOS yes, Android never, web only with the flag exactly "true"', () => {
+        expect(isAppleLoginOffered(true, 'ios', undefined)).toBe(true);
+        expect(isAppleLoginOffered(true, 'android', 'true')).toBe(false);
+        expect(isAppleLoginOffered(false, 'web', undefined)).toBe(false);
+        expect(isAppleLoginOffered(false, 'web', '')).toBe(false);
+        expect(isAppleLoginOffered(false, 'web', '1')).toBe(false);
+        expect(isAppleLoginOffered(false, 'web', 'true')).toBe(true);
+    });
     it('appleFullName joins what exists and returns null when Apple sent nothing', () => {
         expect(appleFullName('Fabián', 'Murillo')).toBe('Fabián Murillo');
         expect(appleFullName('Fabián', null)).toBe('Fabián');

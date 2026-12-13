@@ -3,7 +3,7 @@ import { Navigate, Link } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { returnToOr } from '@/lib/returnTo';
 import { preloadDashboard } from '@/lib/preloadRoutes';
-import { isAppleCanceled } from '@/lib/appleAuth';
+import { isAppleCanceled, isAppleLoginOffered } from '@/lib/appleAuth';
 import { useAuth } from './AuthContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -282,9 +282,11 @@ export default function LoginPage() {
         }
     };
 
-    // App Review 4.8: ofrecer Google obliga a ofrecer Apple. Shown on iOS and web; the
-    // Android (Play) build keeps only Google + correo. Closing Apple's sheet is not an error.
-    const showApple = Capacitor.getPlatform() !== 'android';
+    // App Review 4.8: ofrecer Google obliga a ofrecer Apple. Shown on native iOS only; web
+    // stays hidden until the Supabase Apple provider exists (VITE_APPLE_WEB_LOGIN, see
+    // isAppleLoginOffered) and the Android (Play) build keeps only Google + correo.
+    // Closing Apple's sheet is not an error.
+    const showApple = isAppleLoginOffered(Capacitor.isNativePlatform(), Capacitor.getPlatform());
     const handleAppleLogin = async () => {
         setIsAppleLoading(true);
         setError('');

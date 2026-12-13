@@ -135,7 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     // Sign in with Apple (App Review 4.8: ofrecer Google obliga a ofrecer Apple). iOS: the
-    // native sheet + signInWithIdToken — no browser, no redirect. Web: OAuth like Google.
+    // native sheet + signInWithIdToken — no browser, no redirect. Web: OAuth like Google, only
+    // reachable when VITE_APPLE_WEB_LOGIN=true (LoginPage hides it otherwise).
     const signInWithApple = useCallback(async () => {
         if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
             const { nativeAppleAuthorize } = await import('@/lib/appleAuth');

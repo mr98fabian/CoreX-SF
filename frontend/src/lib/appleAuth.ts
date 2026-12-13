@@ -4,7 +4,8 @@
  *   iOS nativo  the system sheet (@capacitor-community/apple-sign-in, imported lazily so the
  *               web/Android bundles never load it) → supabase.auth.signInWithIdToken. No
  *               browser, no redirect: this is the flow Apple approves without friction.
- *   web         supabase.auth.signInWithOAuth({ provider: 'apple' }), like Google.
+ *   web         supabase.auth.signInWithOAuth({ provider: 'apple' }), like Google — only
+ *               offered when VITE_APPLE_WEB_LOGIN=true (see isAppleLoginOffered).
  *
  * Nonce: Apple's request takes SHA-256(rawNonce); Supabase verifies the RAW nonce against
  * the token's hashed claim — mixing them up fails the sign-in.
@@ -13,6 +14,25 @@
  * Services ID + .p8 key + Team ID for the web flow, and com.korexf.app in "Client IDs" for
  * the native token. See the mission report.
  */
+
+/**
+ * Who sees «Continuar con Apple» (fix 2026-12-13, PR #44):
+ *   - iOS nativo: always (App Review 4.8).
+ *   - Android (Play build): never.
+ *   - web (korexf.com): OFF by default. The web flow needs the Apple provider configured in
+ *     Supabase (Services ID + Team ID + Key ID + .p8), which does not exist yet; without it
+ *     the button would be broken. To turn it on, once Supabase → Providers → Apple is
+ *     enabled and tested, set VITE_APPLE_WEB_LOGIN=true in the web build (Vercel) and
+ *     redeploy. Any other value (or unset) keeps it hidden.
+ */
+export function isAppleLoginOffered(
+    isNative: boolean,
+    platform: string,
+    webFlag: string | undefined = import.meta.env.VITE_APPLE_WEB_LOGIN as string | undefined,
+): boolean {
+    if (isNative) return platform === 'ios';
+    return webFlag === 'true';
+}
 
 /** Native flow: the app's own bundle id is the token audience Apple issues. */
 export const APPLE_BUNDLE_ID = 'com.korexf.app';
