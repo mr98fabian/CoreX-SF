@@ -89,6 +89,7 @@ afterEach(() => {
     root = null; host = null;
     document.body.replaceChildren();
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     window.history.pushState({}, '', '/');
 });
 
@@ -182,6 +183,20 @@ describe('iOS build: Apple IAP', () => {
         expect(byTestId('play-store-actions')).toBeTruthy();
         await click(buttonWith('billing.start'));
         expect(rc.purchasePackage).toHaveBeenCalledTimes(2);
+        expectNoWebCheckoutPathAndNoPlay();
+    });
+
+    it('FAIL CLOSED: without VITE_REVENUECAT_IOS_KEY the SDK is never configured, nothing is sold and there is no Stripe fallback', async () => {
+        vi.stubEnv('VITE_REVENUECAT_IOS_KEY', '');
+        await render(<PlansPage />);
+        expect(document.body.textContent).toContain('billing.unavailable'); // «El plan aún no está disponible en {store}»
+        expect(document.body.textContent).not.toContain('$99.99');
+        await click(buttonWith('billing.subscribe')); // no product → no trial line, plain label
+        expect(rc.configure).not.toHaveBeenCalled();
+        expect(rc.getOfferings).not.toHaveBeenCalled();
+        expect(rc.purchasePackage).not.toHaveBeenCalled();
+        expect(calls('/api/subscriptions/apple/verify')).toHaveLength(0);
+        expect(toast).toHaveBeenCalledWith({ title: 'billing.failed', description: 'billing.failedDesc', variant: 'destructive' });
         expectNoWebCheckoutPathAndNoPlay();
     });
 
