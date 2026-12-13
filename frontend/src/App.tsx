@@ -69,6 +69,8 @@ function AppShell() {
               <Routes>
                 {/* Landing page — web only, redirects native/auth users */}
                 <Route path="/" element={<LandingGate />} />
+                {/* Shareable pricing URL: the landing, scrolled to its plans (own OG/canonical, src/seo/pages.ts) */}
+                <Route path="/planes" element={<LandingGate signedInTo="/dashboard/settings/plans" />} />
 
                 {/* Public routes */}
                 <Route path="/login" element={<LoginPage />} />
