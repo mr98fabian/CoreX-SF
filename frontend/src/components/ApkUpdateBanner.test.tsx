@@ -5,7 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 let native = true;
 let build = '2';
 let pluginFails = false;
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native } }));
+let platform = 'android';
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native, getPlatform: () => platform } }));
 vi.mock('@capacitor/app', () => ({ App: { getInfo: async () => { if (pluginFails) throw new Error('not implemented'); return { build }; } } }));
 vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'es' }) }));
 
@@ -33,7 +34,7 @@ const banner = () => document.querySelector('[data-testid="apk-update"]');
 
 beforeEach(() => {
     localStorage.clear();
-    native = true; build = '2'; pluginFails = false;
+    native = true; build = '2'; pluginFails = false; platform = 'android';
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 });
@@ -109,6 +110,15 @@ describe('Aviso de actualización del APK', () => {
         const updateBtn = [...host!.querySelectorAll('button')].find((b) => b.textContent?.includes('Google Play'));
         expect(updateBtn).not.toBeNull();
         expect(updateBtn!.textContent).toBe('Actualizar en Google Play');
+    });
+
+    it('iOS: no banner and no Google Play mention, even with a newer Play manifest', async () => {
+        platform = 'ios'; build = '1';
+        serve({ version_code: 9, version_name: '1.8', apk_url: 'https://play.google.com/store/apps/details?id=com.korexf.app', notas: '' });
+        await render();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(banner()).toBeNull();
+        expect(document.body.textContent).not.toContain('Google Play');
     });
 
     it('does not run on web', async () => {

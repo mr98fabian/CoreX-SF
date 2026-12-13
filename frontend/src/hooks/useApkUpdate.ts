@@ -10,6 +10,9 @@ export function useApkUpdate() {
 
     useEffect(() => {
         if (!Capacitor.isNativePlatform()) return;
+        // apk.json describes the Android build (Play / APK). iOS stays silent until it has an App Store URL.
+        // TODO(ios): once published, read an App Store entry here and label the button "App Store".
+        if (Capacitor.getPlatform() === 'ios') return;
         let alive = true;
         (async () => {
             try {
