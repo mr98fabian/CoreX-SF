@@ -1,6 +1,6 @@
 import pytest
 """María is the one fictional persona shared by the public landing and the demo.
-The landing quotes her plan (KxLanding.tsx: $18,400, 4 cards, 14 months to $0);
+The landing quotes her plan (KxLanding.tsx: $18,400, 4 cards, 15 months to $0);
 this pins the engine to those numbers so they can never silently drift."""
 from datetime import date
 
@@ -29,6 +29,8 @@ def _load(client, h):
 LANDING_DAY = date(2026, 11, 24)
 MARIA_MONTHS = 15
 MARIA_INTEREST_AVOIDED = 30774  # bug Amex 2026-12-12: cuts to 10% utilization, not to $0 (was 30525)
+# The landing's calendar curve (KxLanding.tsx EXAMPLE_TIMELINE): month-end total balance, rounded.
+MARIA_TIMELINE = [17868, 15669, 14479, 13449, 12396, 11319, 10219, 9094, 7944, 6769, 5569, 4344, 3094, 1760, 459, 0]
 
 
 @pytest.fixture(autouse=True)
@@ -50,6 +52,7 @@ def test_maria_plan_matches_the_landing(client, auth_headers):
     free = date.fromisoformat(path["freedom_date"])
     today = LANDING_DAY
     assert (free.year - today.year) * 12 + free.month - today.month == MARIA_MONTHS
+    assert [round(t["total_balance"]) for t in path["timeline"]] == MARIA_TIMELINE
     compare = client.get("/api/velocity/compare", headers=auth_headers).json()
     assert round(compare["ahorro"]["intereses"]) == MARIA_INTEREST_AVOIDED
 
