@@ -43,9 +43,22 @@
             "source": "/api/:path*",
             "destination": "https://corex-sf-production.up.railway.app/api/:path*"
         },
-        {
-            "source": "/(.*)",
-            "destination": "/index.html"
-        }
+        { "source": "/calculadora", "destination": "/calculadora.html" },
+        { "source": "/calculadora/", "destination": "/calculadora.html" },
+        { "source": "/planes", "destination": "/planes.html" },
+        { "source": "/planes/", "destination": "/planes.html" },
+        { "source": "/login", "destination": "/login.html" },
+        { "source": "/login/", "destination": "/login.html" },
+        { "source": "/terms", "destination": "/terms.html" },
+        { "source": "/terms/", "destination": "/terms.html" },
+        { "source": "/privacy", "destination": "/privacy.html" },
+        { "source": "/privacy/", "destination": "/privacy.html" },
+        { "source": "/eliminar-cuenta", "destination": "/eliminar-cuenta.html" },
+        { "source": "/eliminar-cuenta/", "destination": "/eliminar-cuenta.html" },
+        { "source": "/dashboard", "destination": "/app.html" },
+        { "source": "/dashboard/:path*", "destination": "/app.html" },
+        { "source": "/reset-password", "destination": "/app.html" },
+        { "source": "/conecta", "destination": "/app.html" },
+        { "source": "/oauth/:path*", "destination": "/app.html" }
     ]
 }
