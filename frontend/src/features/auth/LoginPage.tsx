@@ -1,7 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Navigate, Link } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { returnToOr } from '@/lib/returnTo';
 import { preloadDashboard } from '@/lib/preloadRoutes';
+import { isAppleCanceled } from '@/lib/appleAuth';
 import { useAuth } from './AuthContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -167,7 +169,7 @@ export default function LoginPage() {
     const accountDeleted = new URLSearchParams(window.location.search).get('cuenta') === 'eliminada';
     usePageTitle(t('nav.signIn'));
     useEffect(preloadDashboard, []); // the panel's code is ready by the time sign-in succeeds
-    const { user, loading, signInWithGoogle, signInWithPassword, signUp, resetPassword, signInAsDemo } = useAuth();
+    const { user, loading, signInWithGoogle, signInWithApple, signInWithPassword, signUp, resetPassword, signInAsDemo } = useAuth();
 
     const [view, setView] = useState<ViewState>('signin');
     const [email, setEmail] = useState('');
@@ -180,6 +182,7 @@ export default function LoginPage() {
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const [isAppleLoading, setIsAppleLoading] = useState(false);
     const [isDemoLoading, setIsDemoLoading] = useState(false);
     const [error, setError] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
@@ -276,6 +279,28 @@ export default function LoginPage() {
                 setError(msg || c.googleFailed);
             }
             setIsGoogleLoading(false);
+        }
+    };
+
+    // App Review 4.8: ofrecer Google obliga a ofrecer Apple. Shown on iOS and web; the
+    // Android (Play) build keeps only Google + correo. Closing Apple's sheet is not an error.
+    const showApple = Capacitor.getPlatform() !== 'android';
+    const handleAppleLogin = async () => {
+        setIsAppleLoading(true);
+        setError('');
+        try {
+            await signInWithApple();
+        } catch (err) {
+            if (!isAppleCanceled(err)) {
+                const msg = err instanceof Error ? err.message : '';
+                if (msg.includes('provider') || msg.includes('not enabled')) {
+                    setError(c.appleNotConfigured);
+                } else {
+                    setError(msg || c.appleFailed);
+                }
+            }
+        } finally {
+            setIsAppleLoading(false);
         }
     };
 
@@ -637,10 +662,33 @@ export default function LoginPage() {
                                 <span className="text-xs text-kx-ink3 uppercase tracking-wider">{c.or}</span>
                                 <div className="flex-1 h-px bg-kx-raised" />
                             </div>
+                            {showApple && (
+                                <button
+                                    type="button"
+                                    onClick={handleAppleLogin}
+                                    disabled={isAppleLoading || isGoogleLoading || isSubmitting}
+                                    data-testid="login-apple"
+                                    className="w-full flex items-center justify-center gap-3 py-3 mb-3 rounded-xl
+                                        bg-white text-black text-sm font-medium
+                                        hover:bg-white/90 transition-all duration-300
+                                        active:scale-[0.98]
+                                        disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {isAppleLoading ? (
+                                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-black/30 border-t-transparent" />
+                                    ) : (
+                                        // Apple's official mark (Sign in with Apple white button style)
+                                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.033 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.56-1.702" />
+                                        </svg>
+                                    )}
+                                    {c.apple}
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={handleGoogleLogin}
-                                disabled={isGoogleLoading || isSubmitting}
+                                disabled={isGoogleLoading || isAppleLoading || isSubmitting}
                                 className="w-full flex items-center justify-center gap-3 py-3 rounded-xl
                                     bg-kx-raised border border-kx-line text-kx-ink text-sm font-medium
                                     hover:bg-kx-raised hover:border-kx-line transition-all duration-300
