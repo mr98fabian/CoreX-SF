@@ -104,6 +104,7 @@ export function useKxSummary() {
             available: Number(data?.dashboard?.disponible_plan ?? 0), daily: Number(data?.dashboard?.total_daily_interest ?? 0), dailyPeriods: data?.dashboard?.interes_diario?.periodos,
             mission: data?.dashboard?.mision?.mision ?? null,
             faltante: data?.dashboard?.mision?.faltante ?? null,
+            avisos: data?.dashboard?.mision?.avisos ?? [],
             staged, debts, counts, months, freedom };
     }, [data]);
 

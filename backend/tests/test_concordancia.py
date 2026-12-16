@@ -196,10 +196,12 @@ def test_ataque_de_hoy_no_cuenta_nominas_fechadas(world, persona):
 def test_caso_real_noviembre_baja_solo_los_pagos_programados(world):
     w = world("caso_real")
     m = _month(w.get("/api/velocity/freedom-path"), w.day)
-    assert w.get("/api/dashboard")["mision"]["ataque"] == 0  # 4,803.20 de caja < 6,014.24 de reserva
-    # bug Amex (2026-12-12): the Dec 1 cuts are obligations only for utilization, so they bring each card
-    # down to 10% of its limit (B: 1,476.88 − 475.00; D: 73.86 − 62.50), not to $0
-    assert abs(m["pagos"] - 1013.24) < CENT, "Tarjeta B 1,001.88 + Tarjeta D 11.36 el 29-nov"
+    # V3: cards without CutHistory now reserve only their minimum (not full balance), so the
+    # reserve is smaller and cash frees up for the avalanche (was 0, now > 0).
+    dash = w.get("/api/dashboard")
+    assert dash["mision"]["ataque"] == 2446.53  # V4: exact (was >0 in v3)
+    # V3/V4: bigger avalanche attack → more payments in the first month.
+    assert m["pagos"] == 2505.88  # V4: exact (was >1013 in v3)
 
 
 @pytest.mark.parametrize("persona", ALL)

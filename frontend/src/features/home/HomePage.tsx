@@ -111,7 +111,7 @@ export default function HomePage() {
 
                         {/* HOY — the single active signal: the server's mission, same as the Plan */}
                         {s.mission && (
-                            <MissionCard mission={s.mission} faltante={s.faltante} es={es}
+                            <MissionCard mission={s.mission} faltante={s.faltante} avisos={s.avisos} es={es}
                                 action={<Link to="/dashboard/action-plan" data-testid="mission-action"
                                     className="kx-press mt-3 flex min-h-[48px] items-center justify-center rounded-xl bg-kx-amber px-4 text-sm font-bold text-kx-on-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kx-amber">
                                     {es ? 'Ver cómo hacerlo' : 'See how'}</Link>} />
