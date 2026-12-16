@@ -79,9 +79,11 @@ def test_cut_action_date_is_the_missions():
     assert cut_day["fecha"] == "2026-11-17"
     with Session(database.engine) as s:
         amex = s.exec(select(Account).where(Account.user_id == U, Account.name == "Amex Gold")).first()
+        # V4: known $0 from Oct 17 (previous cycle paid) so the corte/projected logic runs.
         ma = MissionAccount(name=amex.name, balance=D(str(amex.balance)), interest_rate=D(str(amex.interest_rate)),
                             min_payment=D(str(amex.min_payment)), debt_subtype="credit_card", due_day=10, closing_day=17,
-                            credit_limit=D("5000"))  # 34% utilization: the cut is an obligation (bug Amex 2026-12-12)
+                            credit_limit=D("5000"),
+                            last_cut_date=date(2026, 10, 17), last_cut_reported=D("0"))  # 34% util: cut is obligation
     [ob] = [o for o in mission_obligations([ma], TODAY) if o["tipo"] == "corte"]
     assert cut_day["cortes"][0]["pagar_antes_de"] == ob["fecha_accion"].isoformat() == "2026-11-15"
     assert corte_action_date(date(2026, 11, 17), TODAY) == ob["fecha_accion"]

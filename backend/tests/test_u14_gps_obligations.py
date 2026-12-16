@@ -11,9 +11,9 @@ START = date(2026, 11, 13)
 DAYS = [START + timedelta(days=i) for i in range(110)]
 
 
-def card(name, bal, apr, closing=None, due=None, mn="35"):
+def card(name, bal, apr, closing=None, due=None, mn="35", **kw):
     return MissionAccount(name=name, balance=D(bal), interest_rate=D(apr), min_payment=D(mn), debt_subtype="credit_card",
-                          closing_day=closing, due_day=due)
+                          closing_day=closing, due_day=due, **kw)
 
 
 def loan(name, bal, apr, mn, due):
@@ -36,7 +36,10 @@ def test_an_optional_cut_never_goes_ahead_of_the_avalanche():
     # bug Amex (2026-12-12): the Visa is in grace and has no known limit, so its Nov 23 cut is optional.
     # The GPS attacks Upstart (32.3%) first and pays the statement that cut produces IN FULL on its due
     # date (Dec 10) — never a cut to $0 on Nov 21. Grace kept: the statement is exactly $800, no interest.
-    accs = [card("Visa", "800", "22", closing=23, due=10), loan("Upstart", "9000", "32.3", "331", 5)]
+    # V4: known $0 from Oct 23 (previous cycle paid) so the projected statement works.
+    accs = [card("Visa", "800", "22", closing=23, due=10,
+                 last_cut_date=date(2026, 10, 23), last_cut_reported=D("0")),
+            loan("Upstart", "9000", "32.3", "331", 5)]
     plan = generate_action_plan(accs, [monthly("Nómina", "3000", 1, 15)], [], D("4000"), shield_target=D("500"), start=START)
     assert not [m for m in plan if m.get("obligacion") == "corte"]
     visa = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Visa")
@@ -76,12 +79,15 @@ def test_owner_like_scenario_no_attack_opens_the_plan_when_the_mission_says_zero
     # payday included); the day-one attack is exactly the mission's, and only the leftover
     day_one = sum(D(str(m["amount"])) for m in plan if m["type"] == "attack" and m["date"] == START.isoformat())
     assert day_one == mission["ataque"]
-    # bug Amex (2026-12-12): no cut is an obligation here (grace, no known limits), so each statement is
-    # paid in full on its due date (Slate 2323 → Dec 6) and no attack ever leaves one uncovered
+    # V3: without CutHistory, statements are unknown → only minimums reserved initially.
+    # After the GPS simulates cuts, statements become known and are paid as "estado" or
+    # degraded to "minimo" (D2) if cash was already spent on the larger avalanche attack.
     assert not [m for m in plan if m.get("obligacion") == "corte"]
     s2323 = first_index(plan, lambda m: m["type"] == "obligation" and m["destination"] == "Slate 2323")
-    assert s2323 is not None and plan[s2323]["date"] == "2026-12-06" and plan[s2323]["amount"] == 410.0
-    assert plan[s2323]["obligacion"] == "estado"
+    assert s2323 is not None and plan[s2323]["date"] == "2026-12-06"
+    # After the simulated cut on Nov 21, the statement is known. D2 may degrade it to the
+    # minimum if the aggressive avalanche consumed cash (correct: sync the real statement early).
+    assert (plan[s2323]["obligacion"], plan[s2323]["amount"]) == ("minimo", 35.0)  # V4: exact (D2 degraded)
     assert not [m for m in plan if m["type"] == "faltante"]
     assert min(D(str(m["funding_balance_after"])) for m in plan) >= D("500") - D("0.01")
     assert all(m["amount"] > 0 for m in plan if m["type"] == "attack")

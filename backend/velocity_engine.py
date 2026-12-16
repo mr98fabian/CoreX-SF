@@ -2228,6 +2228,18 @@ def statement_cycle_minimum(a: MissionAccount, today: date) -> Decimal:
     return min(max(owed, engine - a.paid_since_cut), a.balance)
 
 
+def _overdue_minimum(a: MissionAccount, today: date) -> Decimal:
+    """Minimum from a PREVIOUS statement whose due date has passed without being paid.
+    Returns the still-owed portion capped at the balance. 0 when nothing is overdue.
+    Guard: without a real cut record (last_cut_date), statement_minimum has no basis."""
+    if a.last_cut_date is None:
+        return Decimal('0')
+    if a.statement_minimum is None or a.statement_due is None or a.statement_due >= today:
+        return Decimal('0')
+    remaining = a.statement_minimum - a.paid_since_cut
+    return max(Decimal('0'), min(remaining, a.balance))
+
+
 def _day_in(year: int, month: int, day: int) -> date:
     import calendar as _cal
     return date(year, month, min(day, _cal.monthrange(year, month)[1]))
@@ -2351,16 +2363,54 @@ def mission_obligations(accounts: List[MissionAccount], today: date, window: int
         if a.closing_day and a.due_day:
             last_close = _last_on_or_before(a.closing_day, today)
             stmt_due = _next_on_or_after(a.due_day, last_close + timedelta(days=1))
-            if today <= stmt_due:
-                this_cycle = a.last_cut_date is not None and a.last_cut_date >= last_close - timedelta(days=3)
-                if this_cycle and a.last_cut_reported is not None:
+            this_cycle = a.last_cut_date is not None and a.last_cut_date >= last_close - timedelta(days=3)
+            statement_known = this_cycle and a.last_cut_reported is not None
+            if statement_known:
+                # ── KNOWN statement ──────────────────────────────────────
+                if a.last_cut_reported <= 0:
+                    if today <= stmt_due:
+                        # Known $0: nothing owed for this vencimiento
+                        continue
+                    # Known $0, past due: nothing was owed. Fall through to
+                    # cut/projected logic for the NEXT cycle (legitimate).
+                elif today <= stmt_due:
+                    # Known > $0, not yet due: net of payments since the cut
                     pending = a.last_cut_reported - a.paid_since_cut
-                else:
-                    pending = a.balance
-                pending = max(Decimal('0'), min(max(pending, stmt_min), a.balance))
-                if pending > 0:
-                    out.append(_obligation("estado", a, pending, stmt_due, stmt_due))
+                    pending = max(Decimal('0'), min(max(pending, stmt_min), a.balance))
+                    if pending > 0:
+                        out.append(_obligation("estado", a, pending, stmt_due, stmt_due))
                     continue
+                else:
+                    # Known > $0, past due → overdue minimum if loaded
+                    overdue_min = _overdue_minimum(a, today)
+                    if overdue_min > 0:
+                        o = _obligation("minimo", a, overdue_min, today, today)
+                        o["vencido"] = True
+                        o["copy"] = f"Paga el mínimo vencido de la {a.name} ({_usd(overdue_min)}) hoy — ya pasó la fecha límite"
+                        out.append(o)
+                        continue
+                    # Not delinquent: fall through to cut/projected (legitimate —
+                    # the cycle's statement IS known, so the balance is real data).
+            else:
+                # ── UNKNOWN statement — ANY date position ────────────────
+                # Never the total balance under any label.
+                overdue_min = _overdue_minimum(a, today)
+                if overdue_min > 0:
+                    o = _obligation("minimo", a, overdue_min, today, today)
+                    o["vencido"] = True
+                    o["copy"] = f"Paga el mínimo vencido de la {a.name} ({_usd(overdue_min)}) hoy — ya pasó la fecha límite"
+                    out.append(o)
+                else:
+                    engine = a.engine_minimum if a.engine_minimum is not None else a.min_payment
+                    min_amt = max(Decimal('0'), min(engine, a.balance))
+                    if min_amt > 0:
+                        due_date = stmt_due if today <= stmt_due else _next_on_or_after(a.due_day, today)
+                        o = _obligation("minimo", a, min_amt, due_date, due_date)
+                        o["aviso"] = "falta_estado"
+                        o["aviso_copy"] = (f"No tenemos el estado de cuenta real de la {a.name}. "
+                                           f"Sincroniza o registra el corte para que la misión reserve el monto exacto.")
+                        out.append(o)
+                continue
         rest = a.balance
         if stmt_min > 0 and a.statement_due < end:
             amount = statement_cycle_minimum(a, today)  # same number the Calendar paints
@@ -2593,6 +2643,22 @@ def get_daily_mission(
             (first["cuenta"], first["tipo"], first["fecha_accion"])
         mission = faltante if same else first
 
+    # Avisos: obligations flagged + accounts with unknown statements (even if min=0)
+    avisos = [{"cuenta": o["cuenta"], "tipo": o.get("aviso", ""), "copy": o.get("aviso_copy", "")}
+              for o in obligations if o.get("aviso")]
+    aviso_names = {a["cuenta"] for a in avisos}
+    for a in accounts:
+        if a.balance <= 0 or a.debt_subtype in FIXED_SUBTYPES or a.name in aviso_names:
+            continue
+        if not a.closing_day or not a.due_day:
+            continue
+        last_close = _last_on_or_before(a.closing_day, today)
+        this_cycle = a.last_cut_date is not None and a.last_cut_date >= last_close - timedelta(days=3)
+        if not (this_cycle and a.last_cut_reported is not None):
+            avisos.append({"cuenta": a.name, "tipo": "falta_estado",
+                           "copy": f"No tenemos el estado de cuenta real de la {a.name}. "
+                                   f"Sincroniza o registra el corte para que la misión reserve el monto exacto."})
+
     return {
         "mision": mission,
         "faltante": faltante,
@@ -2606,6 +2672,7 @@ def get_daily_mission(
         "objetivo_saldo": target.balance if target else None,
         "gap_cost": gap_cost,
         "gap_debts": gap_debts,
+        "avisos": avisos,
         "ventana_dias": window,
         "etiqueta": "estimado",
     }

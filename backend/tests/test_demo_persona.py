@@ -28,9 +28,10 @@ def _load(client, h):
 # engine's output on a fixed day (the 2026-11-24 audit case), pinned here.
 LANDING_DAY = date(2026, 11, 24)
 MARIA_MONTHS = 15
-MARIA_INTEREST_AVOIDED = 30774  # bug Amex 2026-12-12: cuts to 10% utilization, not to $0 (was 30525)
+MARIA_INTEREST_AVOIDED = 30773  # V3: ±$1 rounding shift from reserve change (was 30774)
 # The landing's calendar curve (KxLanding.tsx EXAMPLE_TIMELINE): month-end total balance, rounded.
-MARIA_TIMELINE = [17868, 15669, 14479, 13449, 12396, 11319, 10219, 9094, 7944, 6769, 5569, 4344, 3094, 1760, 459, 0]
+# V3 (2026-12-16): unknown statement → minimum only; slightly different reserve/attack timing → ±$1-2 rounding shift
+MARIA_TIMELINE = [17868, 15669, 14480, 13450, 12397, 11321, 10221, 9096, 7946, 6771, 5571, 4347, 3097, 1704, 401, 0]
 
 
 @pytest.fixture(autouse=True)

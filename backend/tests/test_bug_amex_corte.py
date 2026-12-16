@@ -1,12 +1,17 @@
 """Bug Amex (2026-12-12, aprobado por Fabian): la misión diaria mandó pagar el estado completo de la
 Amex ($2,686.37) el día de su corte, semanas antes de su vencimiento, en vez de atacar Upstart (32.3%).
 
-Causa: mission_obligations buscaba el último corte ANTES de hoy, así que el corte de HOY no era «el
-estado actual» sino un «corte a $0» con fecha de acción hoy, y todo corte era obligación dura por
-delante de la avalancha.
+Causa original: mission_obligations buscaba el último corte ANTES de hoy, así que el corte de HOY no
+era «el estado actual» sino un «corte a $0» con fecha de acción hoy.
+
+V3 (2026-12-16): el fix v2 seguía usando el saldo total como "estado" cuando el statement real era
+desconocido (sin CutHistory del ciclo actual). El fix v3 reserva solo el mínimo + aviso en ese caso.
+Los tests de este archivo que antes esperaban el saldo completo como "estado" ahora esperan "minimo"
++ aviso, porque el saldo total NO es el statement.
 
 Reglas de Fabian que estos tests fijan:
 - Avalancha estricta por APR; el estado completo se paga en su fecha de vencimiento, no antes.
+- Statement desconocido → solo mínimo + aviso; nunca el saldo total bajo ninguna etiqueta.
 - El corte es obligación SOLO si (a) ahorra interés real (tarjeta fuera de gracia) o (b) la
   utilización supera 10%. En otro caso es opcional y nunca va por delante de la avalancha.
 - La misión nunca instruye pagar algo no urgente antes que la avalancha.
@@ -54,36 +59,44 @@ HISTORIAL = [dict(last_cut_date=date(2026, 11, 12), last_cut_reported=D("0")), d
 @pytest.mark.parametrize("hist", HISTORIAL)
 def test_caso_amex_la_mision_manda_atacar_upstart_no_pagar_la_amex(hist):
     r = get_daily_mission([amex(**hist), upstart()], CAJA, ESCUDO, NOMINA, [], today=HOY)
-    # ANTES: {"tipo": "corte", "cuenta": "Amex Gold", "monto": 2686.37, "fecha_accion": 2026-12-12,
-    #         "copy": "Deja la Amex Gold en $0 — paga a más tardar el 12 de diciembre ..."}
     m = r["mision"]
-    assert (m["tipo"], m["cuenta"], m["monto"], m["fecha_accion"]) == ("avalancha", "Upstart", D("1982.59"), HOY)
-    assert m["copy"] == "Ataca la Upstart con $1,982.59 hoy"
-    # la Amex sigue reservada, pero como ESTADO completo en su vencimiento (6-ene), no hoy
+    # V3: statement unknown → Amex reserves only its minimum ($80), NOT the full balance.
+    # More cash available → bigger avalanche attack on Upstart (was $1982.59, now $4588.96).
+    assert (m["tipo"], m["cuenta"], m["fecha_accion"]) == ("avalancha", "Upstart", HOY)
+    assert m["monto"] == D("4588.96")  # V4: exact (was >1982 in v3)
+    # la Amex reserva solo el MÍNIMO (statement desconocido), con aviso
     [o] = [o for o in r["obligaciones"] if o["cuenta"] == "Amex Gold"]
-    assert (o["tipo"], o["monto"], o["fecha_accion"], o["fecha_evento"]) == \
-        ("estado", D("2686.37"), date(2027, 1, 6), date(2027, 1, 6))
+    assert o["tipo"] == "minimo"
+    assert o["monto"] == D("80")  # min_payment, NOT 2686.37
+    assert o.get("aviso") == "falta_estado"
     assert not [o for o in r["obligaciones"] if o["fecha_accion"] == HOY]
     assert r["faltante"] is None and r["degradadas"] == []
 
 
 def test_el_corte_de_hoy_es_el_estado_actual():
+    # V3: stale cut from previous cycle → statement unknown → minimo + aviso (was "estado" with full balance)
     [o] = mission_obligations([amex(last_cut_date=date(2026, 11, 12), last_cut_reported=D("0"))], HOY)
-    assert o["tipo"] == "estado" and o["fecha_accion"] == date(2027, 1, 6)
-    # al día siguiente sigue siendo el mismo estado (nunca un «corte a $0» del 12-ene por delante)
+    assert o["tipo"] == "minimo" and o["fecha_accion"] == date(2027, 1, 6)
+    assert o.get("aviso") == "falta_estado"
+    # al día siguiente sigue siendo minimo (statement sigue desconocido)
     [o2] = mission_obligations([amex()], HOY + timedelta(days=1))
-    assert (o2["tipo"], o2["fecha_accion"]) == ("estado", date(2027, 1, 6))
+    assert (o2["tipo"], o2["fecha_accion"]) == ("minimo", date(2027, 1, 6))
 
 
 @pytest.mark.parametrize("hist", HISTORIAL)
 def test_caso_amex_el_gps_ataca_upstart_hoy_y_paga_la_amex_el_6_de_enero(hist):
+    # V3: on day 1 (Dec 12) statement is unknown → minimo. But the GPS *simulates* the cut on
+    # Dec 12 (closing_day), setting last_cut_reported = balance. So from Dec 13 onwards the
+    # statement IS known and the Jan 6 payment is "estado". The day-1 attack is bigger because
+    # the reserve is only $80 (minimum) instead of $2686.37.
     plan = generate_action_plan([amex(**hist), upstart()], NOMINA, [], CAJA, shield_target=ESCUDO, start=HOY, days=40)
     hoy = [m for m in plan if m["date"] == HOY.isoformat()]
-    # ANTES: OBLIGATION Amex Gold 2,686.37 (corte) el 12-dic, antes del ataque
-    assert [(m["type"], m["destination"], m["amount"]) for m in hoy] == [("attack", "Upstart", 1982.59)]
-    [pago] = [m for m in plan if m["destination"] == "Amex Gold" and m["type"] == "obligation"]
-    # gracia intacta: el estado es exactamente $2,686.37, sin interés
-    assert (pago["date"], pago["amount"], pago["obligacion"]) == ("2027-01-06", 2686.37, "estado")
+    assert len(hoy) == 1 and hoy[0]["type"] == "attack" and hoy[0]["destination"] == "Upstart"
+    assert hoy[0]["amount"] == 4588.96  # V4: exact (was >1982 in v3)
+    # After the simulated cut, the Amex statement is known → "estado" in the GPS
+    amex_obs = [m for m in plan if m["destination"] == "Amex Gold" and m["type"] == "obligation"]
+    assert len(amex_obs) == 1
+    assert (amex_obs[0]["obligacion"], amex_obs[0]["amount"]) == ("estado", 2686.37)
     assert not [m for m in plan if m["type"] == "faltante"]
     assert min(D(str(m["funding_balance_after"])) for m in plan) >= ESCUDO - D("0.01")
 
@@ -108,7 +121,10 @@ def test_corte_es_obligacion_si_ahorra_interes_real():
 
 
 def test_corte_es_obligacion_si_la_utilizacion_supera_10():
-    acc = visa(balance=D("2000"), credit_limit=D("5000"))  # 40% de uso, en gracia
+    # V4: statement must be KNOWN for the corte logic to run. The Nov 21 cut reported $0 (paid in
+    # full → in grace); the 2000 is new charges since. Known $0 past due → falls through to corte.
+    acc = visa(balance=D("2000"), credit_limit=D("5000"),
+              last_cut_date=date(2026, 11, 21), last_cut_reported=D("0"))
     hoy = date(2026, 12, 19)
     assert card_in_grace(acc, hoy) and corte_reason(acc, hoy) == "utilizacion"
     obs = mission_obligations([acc], hoy)
@@ -123,7 +139,9 @@ def test_corte_es_obligacion_si_la_utilizacion_supera_10():
 
 
 def test_utilizacion_de_10_o_menos_no_es_obligacion():
-    acc = visa(balance=D("500"), credit_limit=D("5000"))  # exactamente 10%
+    # V4: known $0 statement so the fall-through to projected statement works.
+    acc = visa(balance=D("500"), credit_limit=D("5000"),
+              last_cut_date=date(2026, 11, 21), last_cut_reported=D("0"))
     hoy = date(2026, 12, 19)
     assert corte_reason(acc, hoy) is None
     assert [o["tipo"] for o in mission_obligations([acc], hoy)] == ["estado"]
@@ -134,7 +152,9 @@ def test_utilizacion_de_10_o_menos_no_es_obligacion():
 def test_bajar_utilizacion_sin_efectivo_no_se_hace_y_todo_queda_en_el_estado():
     # D2: con $1,200 de caja y escudo $1,000 no alcanza para bajar $1,500 antes del corte: ese pulido se
     # omite y lo debido pasa al estado del 15-ene (decidido contra el efectivo de su propia fecha)
-    acc = visa(balance=D("2000"), credit_limit=D("5000"))
+    # V4: known $0 so the fall-through to corte logic works.
+    acc = visa(balance=D("2000"), credit_limit=D("5000"),
+              last_cut_date=date(2026, 11, 21), last_cut_reported=D("0"))
     r = get_daily_mission([acc], D("1200"), ESCUDO, NOMINA, [], today=date(2026, 12, 19))
     assert {"cuenta": "Visa", "tipo": "corte", "monto_completo": D("1500")} in r["degradadas"]
     [o] = [o for o in r["obligaciones"] if o["cuenta"] == "Visa"]

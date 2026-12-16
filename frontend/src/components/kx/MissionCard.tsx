@@ -19,7 +19,8 @@ export interface DailyMission {
     motivo?: 'interes' | 'utilizacion';
     copy?: string;
 }
-export interface MissionResult { mision: DailyMission | null; faltante?: DailyMission | null; reserva: number; ataque: number; objetivo: string | null }
+export interface MissionAviso { cuenta: string; tipo: string; copy: string }
+export interface MissionResult { mision: DailyMission | null; faltante?: DailyMission | null; reserva: number; ataque: number; objetivo: string | null; avisos?: MissionAviso[] }
 
 const MONTHS_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -28,7 +29,7 @@ const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July
 const isoDate = (s: string) => new Date(`${s}T12:00:00`);
 
 /** mission = the headline; faltante = the first obligation the cash can't reach (secondary warning). */
-export function MissionCard({ mission, faltante, es, action: cta }: { mission: DailyMission; faltante?: DailyMission | null; es: boolean; action?: React.ReactNode }) {
+export function MissionCard({ mission, faltante, avisos, es, action: cta }: { mission: DailyMission; faltante?: DailyMission | null; avisos?: MissionAviso[]; es: boolean; action?: React.ReactNode }) {
     const months = es ? MONTHS_ES : MONTHS_EN;
     const fmt = (s: string) => { const d = isoDate(s); return es ? `${d.getDate()} de ${months[d.getMonth()]}` : `${months[d.getMonth()]} ${d.getDate()}`; };
     const action = isoDate(mission.fecha_accion);
@@ -81,6 +82,15 @@ export function MissionCard({ mission, faltante, es, action: cta }: { mission: D
                                 ? <>Ojo: te faltan <b className="kx-num font-semibold"><MoneyAmount value={faltante.monto} /></b> para cubrir {noun(faltante.obligacion)} de la {faltante.cuenta} del {fmt(faltante.fecha_evento)}.</>
                                 : <>Heads up: you need <b className="kx-num font-semibold"><MoneyAmount value={faltante.monto} /></b> more to cover {noun(faltante.obligacion)} {faltante.cuenta} on {fmt(faltante.fecha_evento)}.</>}
                         </p>
+                    )}
+                    {avisos && avisos.length > 0 && (
+                        <div data-testid="mission-avisos" className="mt-1.5 space-y-0.5">
+                            {avisos.map(a => (
+                                <p key={a.cuenta} className="text-[11.5px] text-kx-amber-soft">
+                                    ⚠ {a.copy}
+                                </p>
+                            ))}
+                        </div>
                     )}
                 </div>
             </div>

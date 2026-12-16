@@ -79,10 +79,30 @@ describe('MissionCard — headline vs faltante', () => {
     });
 });
 
+describe('MissionCard — avisos for unknown statements', () => {
+    it('shows avisos when present', async () => {
+        const avisos = [
+            { cuenta: 'Visa', tipo: 'falta_estado', copy: 'No tenemos el estado de cuenta real de la Visa. Sincroniza o registra el corte.' },
+            { cuenta: 'Amex', tipo: 'falta_estado', copy: 'No tenemos el estado de cuenta real de la Amex. Sincroniza o registra el corte.' },
+        ];
+        const el = await render(<MissionCard es mission={m({ tipo: 'avalancha', cuenta: 'Upstart', monto: 4588.96 })} avisos={avisos} />);
+        const avisosEl = el.querySelector('[data-testid="mission-avisos"]');
+        expect(avisosEl).not.toBeNull();
+        expect(avisosEl!.children.length).toBe(2);
+        expect(avisosEl!.textContent).toContain('Visa');
+        expect(avisosEl!.textContent).toContain('Amex');
+    });
+
+    it('no avisos block when list is empty', async () => {
+        const el = await render(<MissionCard es mission={m({ tipo: 'avalancha', cuenta: 'Upstart', monto: 300 })} avisos={[]} />);
+        expect(el.querySelector('[data-testid="mission-avisos"]')).toBeNull();
+    });
+});
+
 describe('Inicio and Plan show the same server mission', () => {
     it('Inicio no longer derives its to-do from nextCut', () => {
         expect(homeSrc).not.toMatch(/nextCut\(/);
-        expect(homeSrc).toContain('<MissionCard mission={s.mission} faltante={s.faltante}');
+        expect(homeSrc).toContain('<MissionCard mission={s.mission} faltante={s.faltante} avisos={s.avisos}');
     });
 
     it('Plan puts the obligation first and the attack becomes "what is left"', async () => {
