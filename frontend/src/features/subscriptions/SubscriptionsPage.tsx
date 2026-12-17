@@ -53,6 +53,9 @@ export function SubscriptionsView({ data, es, onAdd, onEdit }: { data: SubsRespo
                         {repeated.has(norm(s.name)) && (
                             <span data-testid="sub-repeated" className="mt-0.5 block pl-[42px] text-[12.5px] text-kx-ink2">{es ? 'Aparece dos veces: revisa si la pagas doble.' : 'It appears twice: check whether you pay it twice.'}</span>
                         )}
+                        {s.sigue_viva && (
+                            <span data-testid="sub-alive-check" className="mt-0.5 block pl-[42px] text-[12.5px] text-kx-ink2">{es ? '¿Sigue viva? No vimos el cobro esperado en tu banco. Edítala o cancélala si ya no la pagas.' : "Still active? We didn't see the expected charge at your bank. Edit or cancel it if you no longer pay it."}</span>
+                        )}
                         <span className="mt-0.5 flex justify-between gap-2 pl-[42px] text-[12.5px]">
                             <span className="text-kx-ink2">{whenInWords(s.next_charge_date, es)}{s.frequency !== 'monthly' && ` · ${FREQ_LABEL[es ? 'es' : 'en'][s.frequency]}`}</span>
                             {cardHint(s.account_name) && <span className="kx-tech text-kx-ink3">{cardHint(s.account_name)}</span>}

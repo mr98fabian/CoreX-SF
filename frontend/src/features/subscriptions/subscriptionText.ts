@@ -3,6 +3,8 @@ export interface RecurringSub {
     id: number; name: string; amount: string; frequency: Freq; monthly_equivalent: string;
     next_charge_date: string | null; account_id: number | null; account_name: string | null;
     logo_url: string | null; status: 'active' | 'cancelled';
+    /** Auto-sync: the expected charge did not reach the bank past its grace. Only a question. */
+    sigue_viva?: boolean; last_charge_date?: string | null;
 }
 export interface SubsResponse { items: RecurringSub[]; monthly_total: string; annual_total: string }
 
