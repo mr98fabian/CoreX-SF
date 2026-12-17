@@ -17,7 +17,7 @@ write:payments is unreachable (asking for it = invalid_scope).
 Fail-closed: without MCP_REMOTE_ENABLED every endpoint answers 503. Codes, handles and
 tokens are opaque, stored as sha256 only, never logged, never accepted in a query string.
 """
-import base64, hashlib, logging, os, re, secrets, uuid
+import base64, hashlib, json, logging, os, re, secrets, uuid
 from datetime import datetime, timedelta
 from typing import List, Optional
 from urllib.parse import urlencode, urlparse
@@ -25,6 +25,7 @@ from urllib.parse import urlencode, urlparse
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
+from sqlalchemy import update
 from sqlmodel import select
 
 from api_tokens import SCOPES, generate_token, hash_token
@@ -44,6 +45,11 @@ ACCESS_TTL = timedelta(hours=1)
 REFRESH_TTL = timedelta(days=60)
 SHORT_TTL = timedelta(minutes=10)  # consent handle and authorization code
 MAX_ACTIVE_TOKENS = 10  # same cap as routers/tokens.py: OAuth connections count in it
+# Dynamic registration caps (B2, 2026-12-17): on top of the 10/min per IP, never instead of it.
+# Real MCP clients send one or two redirect URIs of ~50 characters and well under 1 KB of metadata.
+MAX_REDIRECT_URIS = 5
+MAX_REDIRECT_URI_LEN = 512
+MAX_REGISTER_BODY = 8 * 1024  # bytes
 _PKCE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
 _LOOPBACK = {"localhost", "127.0.0.1", "[::1]", "::1"}
 
@@ -135,13 +141,29 @@ def _valid_redirect(uri: str) -> bool:
     return p.scheme == "http" and (p.hostname or "") in _LOOPBACK  # native clients (RFC 8252)
 
 
+async def _read_capped(request: Request, cap: int) -> Optional[bytes]:
+    """The request body, or None as soon as it passes `cap` bytes (declared or streamed)."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > cap:
+        return None
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > cap:
+            return None
+    return bytes(body)
+
+
 @router.post("/oauth/register", status_code=201)
 @limiter.limit("10/minute")
 async def register_client(request: Request):
     if not enabled():
         return _off()
+    raw = await _read_capped(request, MAX_REGISTER_BODY)
+    if raw is None:
+        return _err("invalid_client_metadata", f"Client metadata must be at most {MAX_REGISTER_BODY} bytes.")
     try:
-        meta = await request.json()
+        meta = json.loads(raw)
     except Exception:
         return _err("invalid_client_metadata", "Body must be JSON client metadata.")
     if not isinstance(meta, dict):
@@ -149,6 +171,9 @@ async def register_client(request: Request):
     uris = meta.get("redirect_uris")
     if not isinstance(uris, list) or not uris or not all(isinstance(u, str) for u in uris):
         return _err("invalid_redirect_uri", "redirect_uris is required.")
+    if len(uris) > MAX_REDIRECT_URIS or any(len(u) > MAX_REDIRECT_URI_LEN for u in uris):
+        return _err("invalid_redirect_uri",
+                    f"At most {MAX_REDIRECT_URIS} redirect URIs of up to {MAX_REDIRECT_URI_LEN} characters.")
     if not all(_valid_redirect(u) for u in uris):
         return _err("invalid_redirect_uri", "Redirect URIs must be https, or http on localhost.")
     grants = meta.get("grant_types") or ["authorization_code", "refresh_token"]
@@ -344,6 +369,9 @@ def _pkce_ok(verifier: Optional[str], challenge: str) -> bool:
     return secrets.compare_digest(digest, challenge)
 
 
+CLAIMED = -1  # replaced_by_id while a refresh is being rotated: _issue sets the real id right after
+
+
 def _revoke_family(s, family_id: Optional[str], api_token_id: Optional[int]) -> None:
     now = _now()
     if family_id:
@@ -441,13 +469,26 @@ def token(request: Request, grant_type: Optional[str] = Form(None), code: Option
                 return _err("invalid_grant", "This connection was revoked.")
             if _access(s, old.user_id):
                 return _err("invalid_grant", "AI connection requires a paid plan.")
-            scopes = old.scopes
+            scopes, narrowed_scopes = old.scopes, None
             if scope and scope.strip():
                 narrowed = scope.split()
                 if not set(narrowed) <= set(old.scopes):
                     return _err("invalid_scope", "Can't widen scopes on refresh.")
                 scopes = [sc for sc in old.scopes if sc in narrowed]
-                api_token.scopes = scopes
+                narrowed_scopes = scopes
+            # Atomic consume (B3): only ONE request can move the row off "unused". A concurrent
+            # refresh with the same token that read it before this point updates 0 rows → reuse.
+            claimed = s.execute(update(OAuthRefreshToken)
+                                .where(OAuthRefreshToken.id == old.id, OAuthRefreshToken.replaced_by_id.is_(None),
+                                       OAuthRefreshToken.revoked_at.is_(None))
+                                .values(replaced_by_id=CLAIMED)).rowcount
+            s.commit()
+            if claimed != 1:
+                logger.warning("OAuth refresh token reuse detected (concurrent); family revoked")
+                _revoke_family(s, old.family_id, old.api_token_id)
+                return _err("invalid_grant", "Refresh token was already used.")
+            if narrowed_scopes is not None:
+                api_token.scopes = narrowed_scopes
             return _tokens(_issue(s, client, old.user_id, scopes, api_token, old.family_id, previous=old))
 
     return _err("unsupported_grant_type", "Use authorization_code or refresh_token.")
