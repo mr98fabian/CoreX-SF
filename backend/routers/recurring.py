@@ -76,6 +76,9 @@ def _public(s: RecurringSubscription, accounts: dict) -> dict:
         "monthly_equivalent": str(monthly_equivalent(s.amount, s.frequency).quantize(CENT)),
         "next_charge_date": s.next_charge_date, "account_id": s.account_id,
         "account_name": accounts.get(s.account_id), "logo_url": s.logo_url, "status": s.status,
+        # Auto-sync (autosync.py): last charge seen in the bank; «¿sigue viva?» = expected charge
+        # missing past its grace. Only a question for the user: the subscription stays active.
+        "last_charge_date": s.last_charge_date, "sigue_viva": bool(s.alive_check_at) and s.status == "active",
     }
 
 
@@ -131,6 +134,8 @@ def update_subscription(sub_id: int, body: SubUpdate, user_id: str = Depends(req
             if value is None and field in ("name", "amount", "frequency", "status"):
                 continue
             setattr(row, field, value)
+        if {"next_charge_date", "status"} & set(changes):
+            row.alive_check_at = None  # the user answered «¿sigue viva?»
         session.add(row)
         session.commit()
         session.refresh(row)

@@ -145,7 +145,7 @@ def health():
 
 # ── Register Routers ─────────────────────────────────────────
 ROUTERS = ["accounts", "cashflow", "dashboard", "strategy", "transactions",
-           "demo", "analytics", "subscriptions", "google_play", "apple_iap", "settings_api", "public", "tokens", "sync", "recurring", "webauthn_lock", "coach", "house", "goals", "cuts", "engagement", "codes", "admin", "calendar", "oauth", "account", "push"]
+           "demo", "analytics", "subscriptions", "google_play", "apple_iap", "settings_api", "public", "tokens", "sync", "recurring", "webauthn_lock", "coach", "house", "goals", "cuts", "engagement", "codes", "admin", "calendar", "oauth", "account", "push", "autosync"]
 for mod in ROUTERS:
     app.include_router(__import__(f"routers.{mod}", fromlist=["router"]).router)
 
@@ -168,3 +168,19 @@ async def start_push_loop():
         logger.info(f"Notices: hourly loop started ({', '.join(channels)})")
     else:
         logger.info("Notices: neither FIREBASE_SERVICE_ACCOUNT_JSON nor RESEND_API_KEY+EMAIL_FROM set, nothing will be sent")
+
+
+# ── Auto-sync Plaid (autosync.py): the 07:00 / 17:15 batches, only when fully configured ──
+@app.on_event("startup")
+async def start_autosync_loop():
+    import asyncio
+    import autosync
+    if autosync.configured():
+        from plaid_gateway import environment
+        app.state.autosync_task = asyncio.create_task(autosync.loop())
+        logger.info(f"Auto-sync Plaid: loop started (Plaid {environment()})")
+    elif autosync.flag_on():
+        logger.warning("Auto-sync Plaid: AUTOSYNC_PLAID_ENABLED is set but Plaid credentials or "
+                       "PLAID_TOKEN_KEY are missing/invalid; the loop stays off")
+    else:
+        logger.info("Auto-sync Plaid: off (AUTOSYNC_PLAID_ENABLED not set); the operator's sync is the only one")
