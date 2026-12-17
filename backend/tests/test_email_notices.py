@@ -384,7 +384,9 @@ def test_email_migration_one_head_up_and_down():
     from alembic.operations import Operations
     from alembic.script import ScriptDirectory
     backend = Path(__file__).resolve().parents[1]
-    assert ScriptDirectory.from_config(Config(str(backend / "alembic.ini"))).get_heads() == ["a7d4e2c9f1b3"]
+    script = ScriptDirectory.from_config(Config(str(backend / "alembic.ini")))
+    assert len(script.get_heads()) == 1  # one chain (later migrations move the head on)
+    assert "a7d4e2c9f1b3" in {r.revision for r in script.walk_revisions()}
     spec = importlib.util.spec_from_file_location("mig_email", next((backend / "alembic" / "versions").glob("a7d4e2c9f1b3_*.py")))
     mig = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mig)

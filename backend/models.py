@@ -286,6 +286,47 @@ class RecurringSubscription(SQLModel, table=True):
     logo_url: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     status: str = Field(default="active", max_length=10)  # active | cancelled
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    # Auto-sync (autosync.py): the date of the last charge detected in the bank, and the day the
+    # expected charge went missing past its grace («¿sigue viva?»). Never cancels or deletes.
+    last_charge_date: Optional[str] = Field(default=None, max_length=10)  # YYYY-MM-DD
+    alive_check_at: Optional[str] = Field(default=None, max_length=10)    # YYYY-MM-DD, None = fine
+
+
+class PlaidItem(SQLModel, table=True):
+    """One bank connection (Plaid Item) of ONE user. The access token is stored only encrypted
+    (Fernet, key in PLAID_TOKEN_KEY) and never leaves autosync.py: no API response, log or audit
+    carries it. Replaces the process-global token that Mission 20 (H-01) removed."""
+    __tablename__ = "plaid_items"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[str] = Field(default=None, sa_column=Column(PG_UUID(as_uuid=False), index=True, nullable=False))
+    item_id: str = Field(sa_column=Column(String(128), nullable=False, unique=True, index=True))
+    access_token_enc: str = Field(sa_column=Column(Text, nullable=False))
+    institution_name: Optional[str] = Field(default=None, max_length=80)
+    cursor: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))  # /transactions/sync
+    status: str = Field(default="active", max_length=16)  # active | login_required | error | revoked
+    last_error: Optional[str] = Field(default=None, max_length=64)  # Plaid error code only
+    # The Item's accounts as last seen (id, name, mask, type, subtype): lets the owner map them
+    accounts_snapshot: List[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    last_synced_at: Optional[datetime] = Field(default=None)
+
+
+class PlaidSyncRun(SQLModel, table=True):
+    """One auto-sync batch of one user: (user, local day, tanda) is unique, so a restart resumes
+    the same row instead of running the batch twice. counts = what changed + Plaid calls made;
+    errors = [{item, code, attempts}] (never a token)."""
+    __tablename__ = "plaid_sync_runs"
+    __table_args__ = (UniqueConstraint("user_id", "local_date", "tanda", name="uq_plaid_sync_runs_batch"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[str] = Field(default=None, sa_column=Column(PG_UUID(as_uuid=False), index=True, nullable=False))
+    local_date: date
+    tanda: str = Field(max_length=8)  # 07:00 | 17:15 | manual
+    status: str = Field(default="running", max_length=12)  # running | ok | partial | error
+    started_at: datetime = Field(default_factory=datetime.utcnow)
+    finished_at: Optional[datetime] = Field(default=None)
+    counts: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    errors: List[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
 
 
 class WebAuthnCredential(SQLModel, table=True):
