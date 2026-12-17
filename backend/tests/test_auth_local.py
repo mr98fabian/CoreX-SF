@@ -122,3 +122,29 @@ def test_remote_cache_never_outlives_exp(keys, monkeypatch):
     token = make(keys, exp_in=5, kid="unknown")
     run(token)
     assert auth._remote_cache[token][1] <= jwt.decode(token, options={"verify_signature": False})["exp"]
+
+
+# ── get_session_claims (M4, 2026-12-17): the step-up reads the verified claims ──
+
+def test_session_claims_are_the_verified_ones(keys):
+    stamp = int(time.time()) - 30
+    token = jwt.encode({"sub": USER, "aud": "authenticated", "exp": int(time.time()) + 3600,
+                        "amr": [{"method": "password", "timestamp": stamp}]}, keys, algorithm="ES256", headers={"kid": KID})
+    claims = asyncio.run(auth.get_session_claims(f"Bearer {token}"))
+    assert claims["sub"] == USER and claims["amr"][0]["timestamp"] == stamp
+
+
+def test_session_claims_reject_what_get_current_user_id_rejects(keys):
+    for bad, code in ((make(keys, exp_in=-10), 401), (make(ec.generate_private_key(ec.SECP256R1())), 401), ("kx_anything", 403)):
+        with pytest.raises(HTTPException) as e:
+            asyncio.run(auth.get_session_claims(f"Bearer {bad}"))
+        assert e.value.status_code == code
+
+
+def test_last_sign_in_ignores_junk_and_takes_the_newest():
+    import api_tokens
+    assert api_tokens.last_sign_in({}) is None
+    assert api_tokens.last_sign_in({"amr": ["password", {"timestamp": "1"}, {"timestamp": True}]}) is None
+    assert api_tokens.last_sign_in({"amr": [{"timestamp": 10}, {"timestamp": 30}, {"timestamp": 20}]}) == 30
+    assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60) is True
+    assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60 + 1) is False

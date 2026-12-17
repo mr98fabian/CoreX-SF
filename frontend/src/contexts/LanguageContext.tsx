@@ -914,6 +914,14 @@ const translations: Record<string, Record<Language, string>> = {
     "connect.link.connected": { es: "Conectado por enlace", en: "Connected by link" },
     "connect.advanced.title": { es: "Opciones avanzadas", en: "Advanced options" },
     "connect.advanced.context": { es: "Para conectar desde una computadora con el kit local.", en: "To connect from a computer with the local kit." },
+    // Step-up to mint a kx_ token (M4, 2026-12-17): recent sign-in or the password
+    "connect.stepup.title": { es: "Confirma tu contraseña para crear el token", en: "Confirm your password to create the token" },
+    "connect.stepup.why": { es: "Por seguridad, crear un token pide haber entrado hace menos de 15 minutos o tu contraseña. El token vence en 90 días; después creas otro.", en: "For your security, creating a token needs a sign-in from the last 15 minutes or your password. The token expires in 90 days; then you create a new one." },
+    "connect.stepup.social": { es: "¿Entras con Google o Apple? Cierra sesión, vuelve a entrar y crea el token en los 15 minutos siguientes.", en: "Sign in with Google or Apple? Sign out, sign back in, and create the token within 15 minutes." },
+    "connect.stepup.password": { es: "Contraseña de KoreX", en: "KoreX password" },
+    "connect.stepup.confirm": { es: "Confirmar y crear", en: "Confirm and create" },
+    "connect.stepup.wrong": { es: "Contraseña incorrecta. No se creó ningún token.", en: "Wrong password. No token was created." },
+    "connect.stepup.failed": { es: "No se pudo crear el token", en: "Couldn't create the token" },
     // /conecta — the page anyone gets to connect their assistant
     "conecta.title": { es: "Conecta KoreX a tu asistente", en: "Connect KoreX to your assistant" },
     "conecta.lead": { es: "Tres pasos, desde el teléfono. Sin instalar nada.", en: "Three steps, from your phone. Nothing to install." },
