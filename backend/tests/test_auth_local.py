@@ -148,3 +148,101 @@ def test_last_sign_in_ignores_junk_and_takes_the_newest():
     assert api_tokens.last_sign_in({"amr": [{"timestamp": 10}, {"timestamp": 30}, {"timestamp": 20}]}) == 30
     assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60) is True
     assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60 + 1) is False
+
+
+# ── Seguridad bajos 2026-12-17 (B1, B6, B7) ──────────────────────────────────────────
+
+def test_b1_failing_jwks_is_throttled_and_fetched_off_the_event_loop(keys, monkeypatch):
+    """Supabase JWKS down: 10 requests with an unknown kid → ≤ 2 fetches (failed attempts count
+    for the throttle), and no fetch runs on the event loop's thread."""
+    import threading
+    import httpx
+    fetch_threads = []
+
+    def failing_get(*a, **k):
+        fetch_threads.append(threading.get_ident())
+        raise httpx.ConnectError("jwks down")
+
+    monkeypatch.setattr(auth.httpx, "get", failing_get)
+    monkeypatch.setattr(auth, "_jwks", {})
+    monkeypatch.setattr(auth, "_jwks_at", 0.0)
+    monkeypatch.setattr(auth, "_jwks_attempted_at", float("-inf"), raising=False)
+
+    async def remote_says_no(token):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    monkeypatch.setattr(auth, "_verify_remotely", remote_says_no)
+    token = make(keys, kid="rotated-kid")
+
+    async def ten_requests():
+        for _ in range(10):
+            with pytest.raises(HTTPException):
+                await auth.get_current_user_id(f"Bearer {token}")
+        return threading.get_ident()
+
+    loop_thread = asyncio.run(ten_requests())
+    assert 1 <= len(fetch_threads) <= 2
+    assert loop_thread not in fetch_threads
+
+
+def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
+    """Account deleted, then the backend restarts (in-memory DELETED_USERS is empty): its JWT,
+    issued before the restart and not yet expired, must NOT verify locally."""
+    import supabase_admin
+    now = int(time.time())
+    deleted, alive = USER, "87654321-4321-4321-a321-cba987654321"
+    asked = []
+
+    async def exists(uid):
+        asked.append(uid)
+        return uid != deleted
+
+    monkeypatch.setenv("SUPABASE_URL", "https://supa.test")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
+    monkeypatch.setattr(supabase_admin, "auth_user_exists", exists, raising=False)
+    auth.DELETED_USERS.clear()  # "restart": the memory of this process is gone
+    monkeypatch.setattr(auth, "PROCESS_STARTED_AT", now - 10, raising=False)
+    if hasattr(auth, "_boot_checked"):
+        auth._boot_checked.clear()
+
+    def jwt_for(sub, iat):
+        return jwt.encode({"sub": sub, "aud": "authenticated", "iat": iat, "exp": iat + 3600}, keys,
+                          algorithm="ES256", headers={"kid": KID})
+
+    with pytest.raises(HTTPException) as e:
+        run(jwt_for(deleted, now - 600))  # issued 10 min ago, before the restart
+    assert e.value.status_code == 401
+    # a live user's pre-restart token still works, and is asked about once only
+    old_alive = jwt_for(alive, now - 600)
+    assert run(old_alive) == alive and run(old_alive) == alive
+    # a token issued after the restart never needs the check (a deleted user can't get one)
+    assert run(jwt_for(alive, now)) == alive
+    assert asked.count(alive) == 1
+    auth.DELETED_USERS.clear()
+
+
+def test_b7_garbage_token_is_negatively_cached(keys, monkeypatch):
+    """The same junk token 5 times in a row → at most 1 outgoing call to Supabase."""
+    calls = []
+
+    class Resp:
+        status_code = 401
+
+        def json(self):
+            return {}
+
+    class Client:
+        async def get(self, *a, **k):
+            calls.append(1)
+            return Resp()
+
+    monkeypatch.setattr(auth, "_load_jwks", lambda force=False: {})
+    monkeypatch.setattr(auth, "_client", lambda: Client())
+    if hasattr(auth, "_remote_denied"):
+        auth._remote_denied.clear()
+    junk = make(ec.generate_private_key(ec.SECP256R1()), kid="never-published")
+    for _ in range(5):
+        with pytest.raises(HTTPException) as e:
+            run(junk)
+        assert e.value.status_code == 401
+    assert len(calls) <= 1

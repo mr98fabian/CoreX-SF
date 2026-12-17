@@ -364,3 +364,63 @@ def test_one_head_and_the_stripe_migration_goes_up_and_down():
             mig.downgrade()
         rows = dict(conn.execute(sa.text("SELECT user_id, store_source FROM subscriptions")).fetchall())
         assert rows["g"] == "google_play" and rows["w"] == mig.PREVIOUS_WEB_STORE
+
+
+# ── Seguridad bajos 2026-12-17 (B4, B5) ──────────────────────────────────────────────
+
+def _capture_checkout(monkeypatch):
+    sent = {}
+
+    class FakeResp:
+        status_code = 200
+        headers = {"content-type": "application/json"}
+        def json(self):
+            return {"id": "cs_test_2", "url": "https://checkout.stripe.com/c/pay/cs_test_2"}
+
+    class FakeClient:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, data=None, headers=None, **kw):
+            sent.update(data=data)
+            return FakeResp()
+
+    monkeypatch.setattr(subscriptions.httpx, "AsyncClient", lambda *a, **k: FakeClient())
+    return sent
+
+
+def test_b4_trial_only_for_users_who_never_had_a_subscription(client, stripe_configured, monkeypatch):
+    sent = _capture_checkout(monkeypatch)
+    assert checkout(client).status_code == 200  # no history → the 7-day trial
+    assert sent["data"]["subscription_data[trial_period_days]"] == str(subscriptions.TRIAL_DAYS)
+    # a previous Stripe trial that ended → a new checkout carries NO trial
+    with Session(database.engine) as s:
+        s.add(Subscription(user_id=USER, plan="starter", status="expired", ls_subscription_id="sub_old",
+                           store_source="stripe"))
+        s.commit()
+    sent.clear()
+    assert checkout(client).status_code == 200
+    assert "subscription_data[trial_period_days]" not in sent["data"]
+    # history in another store counts too
+    with Session(database.engine) as s:
+        r = s.exec(select(Subscription).where(Subscription.user_id == USER)).first()
+        r.store_source, r.ls_subscription_id, r.gp_purchase_token, r.status = "google_play", None, "gp-old", "expired"
+        s.add(r); s.commit()
+    sent.clear()
+    assert checkout(client).status_code == 200
+    assert "subscription_data[trial_period_days]" not in sent["data"]
+
+
+def test_b5_invoice_events_never_touch_a_google_play_row(client):
+    with Session(database.engine) as s:
+        s.add(Subscription(user_id=USER, plan="freedom", status="active", store_source="google_play",
+                           gp_purchase_token="gp-tok-b5", ls_subscription_id="sub_1"))
+        s.commit()
+    inv = {"object": "invoice", "subscription": "sub_1"}
+    send(client, event("invoice.payment_failed", inv, created=T0 + 10, eid="evt_b5a"))
+    assert (row().store_source, row().status) == ("google_play", "active")
+    with Session(database.engine) as s:  # Google says past_due; a late Stripe invoice.paid must not lift it
+        r = s.exec(select(Subscription).where(Subscription.user_id == USER)).first()
+        r.status = "past_due"; s.add(r); s.commit()
+    for etype in ("invoice.paid", "invoice.payment_succeeded"):
+        send(client, event(etype, inv, created=T0 + 20, eid=f"evt_b5_{etype}"))
+        assert (row().store_source, row().status) == ("google_play", "past_due")
