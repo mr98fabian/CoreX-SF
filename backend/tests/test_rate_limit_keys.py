@@ -92,7 +92,9 @@ def test_default_limit_applies_to_routes_without_their_own():
 
 def test_default_limit_exempts_health_and_webhooks():
     c = via(("198.51.100.30", 40000))
-    for path, method in (("/health", "get"), ("/api/subscriptions/webhook", "post"),
-                         ("/api/subscriptions/google/rtdn", "post")):
+    for path, method in (("/health", "get"), ("/api/subscriptions/webhook", "post")):
         codes = {getattr(c, method)(path).status_code for _ in range(DEFAULT + 5)}
         assert 429 not in codes, path
+    # Google Play RTDN is no longer exempt: its own per-IP limit (60/minute, misión 2026-12-17-seg-rtdn-stripe)
+    codes = [c.post("/api/subscriptions/google/rtdn").status_code for _ in range(DEFAULT + 5)]
+    assert 429 in codes

@@ -24,11 +24,15 @@ from main import app
 from models import Subscription
 from plan_guard import entitlement
 from routers import google_play as gp
+from routers import subscriptions as stripe_router
+
+REAL_SIGNING_KEY = gp._signing_key  # the fixture replaces it; the JWKS test needs the real one
 
 USER = "33333333-3333-4333-a333-333333333333"
 OTHER = "44444444-4444-4444-a444-444444444444"
 TOKEN = "play-token-abc"
 AUD = "https://api.korexf.com/api/subscriptions/google/rtdn"
+PIN = "push@test.iam"  # GOOGLE_RTDN_SERVICE_ACCOUNT: the only identity allowed to push
 BACKEND = Path(__file__).resolve().parents[1]
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -63,6 +67,7 @@ def google(monkeypatch):
     g = Google()
     monkeypatch.setenv("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", json.dumps({"client_email": "svc@test.iam", "private_key": "unused"}))
     monkeypatch.setenv("GOOGLE_RTDN_AUDIENCE", AUD)
+    monkeypatch.setenv("GOOGLE_RTDN_SERVICE_ACCOUNT", PIN)
     monkeypatch.setattr(gp, "fetch_subscription", g.fetch)
     monkeypatch.setattr(gp, "acknowledge", g.ack)
     monkeypatch.setattr(gp, "_signing_key", lambda token: KEY.public_key())
@@ -93,11 +98,13 @@ def plan_of(uid=USER):
         return entitlement(s, uid)["plan"]
 
 
-def push(client, kind, token=TOKEN, at_ms=None, audience=AUD, key=KEY, issuer="https://accounts.google.com"):
+def push(client, kind, token=TOKEN, at_ms=None, audience=AUD, key=KEY, issuer="https://accounts.google.com",
+         email=PIN, kid=None):
     data = {"version": "1.0", "packageName": "com.korexf.app", "eventTimeMillis": str(at_ms or int(time.time() * 1000)),
             "subscriptionNotification": {"version": "1.0", "notificationType": kind, "purchaseToken": token, "subscriptionId": "korex_annual"}}
     now = int(time.time())
-    bearer = jwt.encode({"iss": issuer, "aud": audience, "iat": now, "exp": now + 600, "email": "push@test.iam"}, key, algorithm="RS256")
+    bearer = jwt.encode({"iss": issuer, "aud": audience, "iat": now, "exp": now + 600, "email": email, "email_verified": True},
+                        key, algorithm="RS256", headers={"kid": kid} if kid else None)
     body = {"message": {"data": base64.b64encode(json.dumps(data).encode()).decode(), "messageId": "1"}, "subscription": "projects/x/subscriptions/y"}
     return client.post("/api/subscriptions/google/rtdn", json=body, headers={"Authorization": f"Bearer {bearer}"})
 
@@ -206,7 +213,8 @@ def test_rtdn_lifecycle_renew_cancel_expire_revoke(client, google):
     assert (row().plan, row().status) == ("starter", "expired") and plan_of() == "starter"
     google.tokens[TOKEN] = purchase()
     push(client, 1, at_ms=t0 + 5000)
-    google.tokens[TOKEN] = purchase()  # Google may still say ACTIVE for a moment: REVOKED wins
+    assert row().status == "active" and plan_of() == "freedom"
+    google.tokens[TOKEN] = purchase("SUBSCRIPTION_STATE_EXPIRED")  # REVOKED, confirmed by Google
     push(client, 12, at_ms=t0 + 6000)
     assert row().status == "expired" and plan_of() == "starter"
 
@@ -220,7 +228,8 @@ def test_rtdn_old_or_duplicate_event_never_degrades(client, google):
     r = push(client, 13, at_ms=old)
     assert r.json().get("duplicate") is True and row().plan == "freedom" and row().updated_at == stored
     google.tokens[TOKEN] = purchase(expiry=future(400))
-    at = int(time.time() * 1000) + 5000
+    time.sleep(0.01)
+    at = int(time.time() * 1000)  # not in the future: a future eventTime is clamped to now when stored
     push(client, 2, at_ms=at)
     after = row().updated_at
     assert push(client, 2, at_ms=at).json().get("duplicate") is True and row().updated_at == after
@@ -247,6 +256,110 @@ def test_rtdn_never_touches_a_web_row(client, google):
     google.tokens["gp"] = purchase("SUBSCRIPTION_STATE_EXPIRED", expiry="2020-01-01T00:00:00.000Z")
     push(client, 13, token="gp")
     assert row().store_source == "stripe" and row().plan == "freedom"  # web store (Stripe) row
+
+
+# ── Hardening (misión 2026-12-17-seg-rtdn-stripe: M1, M2, M3) ───────────────────────
+
+def _snapshot():
+    r = row()
+    return None if r is None else (r.plan, r.status, r.store_source, r.gp_purchase_token, r.updated_at)
+
+
+def test_rtdn_without_sender_pin_is_503_and_writes_nothing(client, google, monkeypatch):
+    google.tokens[TOKEN] = purchase()
+    verify(client)
+    before = _snapshot()
+    monkeypatch.delenv("GOOGLE_RTDN_SERVICE_ACCOUNT")
+    google.tokens[TOKEN] = purchase("SUBSCRIPTION_STATE_EXPIRED", expiry="2020-01-01T00:00:00.000Z")
+    r = push(client, 13, at_ms=int(time.time() * 1000) + 1000)  # valid signature/audience/issuer
+    assert r.status_code == 503
+    assert _snapshot() == before and plan_of() == "freedom"
+
+
+def test_rtdn_from_another_sender_than_the_pin_is_rejected(client, google):
+    google.tokens[TOKEN] = purchase()
+    verify(client)
+    before = _snapshot()
+    google.tokens[TOKEN] = purchase("SUBSCRIPTION_STATE_EXPIRED", expiry="2020-01-01T00:00:00.000Z")
+    r = push(client, 13, at_ms=int(time.time() * 1000) + 1000, email="attacker@evil.iam.gserviceaccount.com")
+    assert r.status_code == 401
+    assert _snapshot() == before and plan_of() == "freedom"
+
+
+def test_rtdn_event_time_in_the_future_is_ignored_and_never_written(client, google):
+    google.tokens[TOKEN] = purchase()
+    verify(client)
+    before = _snapshot()
+    r = push(client, 2, at_ms=int(time.time() * 1000) + 24 * 3_600_000)  # now + 24 h: forged
+    assert r.status_code == 200 and r.json().get("ignored")
+    assert _snapshot() == before
+    # inside the 5-minute skew margin the event applies, but updated_at is never in the future
+    push(client, 2, at_ms=int(time.time() * 1000) + 120_000)
+    assert gp._parse_ts(row().updated_at) <= datetime.now(timezone.utc)
+
+
+def test_rtdn_revoked_without_google_confirming_it_applies_googles_state(client, google):
+    google.tokens[TOKEN] = purchase()
+    verify(client)
+    google.tokens[TOKEN] = purchase()  # Google says ACTIVE: the push alone does not revoke
+    assert push(client, 12, at_ms=int(time.time() * 1000) + 1000).status_code == 200
+    assert (row().plan, row().status) == ("freedom", "active") and plan_of() == "freedom"
+
+
+def test_a_later_stripe_event_still_applies_after_an_rtdn_with_a_future_time(client, google, monkeypatch):
+    import hashlib, hmac
+    secret, price = "whsec_rtdn_test", "price_rtdn_test"
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", secret)
+    monkeypatch.setenv("STRIPE_PRICE_FREEDOM_ANNUAL", price)
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+
+    def stripe(created, eid):
+        sub = {"id": "sub_1", "object": "subscription", "status": "active", "customer": "cus_1",
+               "metadata": {"user_id": USER}, "cancel_at_period_end": False, "cancel_at": None, "trial_end": None,
+               "items": {"data": [{"price": {"id": price}, "current_period_end": created + 365 * 86400}]}}
+        body = json.dumps({"id": eid, "object": "event", "type": "customer.subscription.updated",
+                           "created": created, "data": {"object": sub}}).encode()
+        ts = int(time.time())
+        sig = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+        return client.post("/api/subscriptions/webhook", content=body, headers={"Stripe-Signature": f"t={ts},v1={sig}"})
+
+    assert stripe(int(time.time()) - 60, "evt_1").json()["result"] == "applied"
+    assert row().store_source == "stripe"
+    google.tokens["fresh"] = purchase(account=USER)
+    # a valid push whose event time sits at the edge of the allowed skew (now + 4 min)
+    assert push(client, 4, token="fresh", at_ms=int(time.time() * 1000) + 240_000).status_code == 200
+    assert row().store_source == "google_play"
+    r = stripe(int(time.time()), "evt_2")  # legitimate, later than Stripe's own previous event
+    assert r.json()["result"] == "applied"
+    assert row().store_source == "stripe" and row().ls_subscription_id == "sub_1"
+
+
+def test_unknown_kid_flood_fetches_google_certs_at_most_twice_and_is_rate_limited(client, google, monkeypatch):
+    from jwt.algorithms import RSAAlgorithm
+    jwk = RSAAlgorithm.to_jwk(KEY.public_key(), as_dict=True)
+    jwk.update({"kid": "real", "alg": "RS256", "use": "sig"})
+    fetches = []
+
+    def fake_fetch(*args, **kwargs):
+        fetches.append(1)
+        return {"keys": [jwk]}
+
+    monkeypatch.setattr(gp, "_signing_key", REAL_SIGNING_KEY)
+    monkeypatch.setattr(gp, "_fetch_google_certs", fake_fetch, raising=False)  # the new fetch
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", fake_fetch)             # the old one (PyJWKClient)
+    for name, value in (("_jwks", None), ("_jwks_keys", {}), ("_jwks_fetched_at", float("-inf")),
+                        ("_jwks_attempted_at", float("-inf")), ("_unknown_kids", {})):
+        monkeypatch.setattr(gp, name, value, raising=False)
+
+    google.tokens[TOKEN] = purchase()
+    codes = [push(client, 2, kid=f"forged-{i}").status_code for i in range(20)]
+    assert codes == [401] * 20
+    assert len(fetches) <= 2
+    assert push(client, 2, kid="real").status_code == 200  # Google's real key is still served from the cache
+    assert len(fetches) <= 2
+    codes = [push(client, 2, kid=f"more-{i}").status_code for i in range(60)]
+    assert 429 in codes  # /rtdn has its own per-IP limit (60/minute), not @limiter.exempt
+    assert len(fetches) <= 2
 
 
 # ── migration ───────────────────────────────────────────────────────────────────────
