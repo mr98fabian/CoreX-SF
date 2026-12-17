@@ -76,8 +76,9 @@ def test_kx_token_rejected_on_web_endpoints():
     assert e.value.status_code == 403
 
 
-def test_remote_fallback_never_caches_an_invalid_token(keys, monkeypatch):
-    """Unknown kid → can't verify locally → Supabase decides; a 401 is not cached."""
+def test_remote_fallback_never_caches_an_invalid_token_as_valid(keys, monkeypatch):
+    """Unknown kid → can't verify locally → Supabase decides. A 401 is remembered as a 401 for
+    REMOTE_DENY_TTL_S only (B7), never as a valid user; after it, Supabase is asked again."""
     calls = []
 
     class Resp:
@@ -99,11 +100,45 @@ def test_remote_fallback_never_caches_an_invalid_token(keys, monkeypatch):
     token = make(keys, kid="unknown")
     client = Client([401, 200, 200])
     monkeypatch.setattr(auth, "_client", lambda: client)
+    auth._remote_denied.clear()
     with pytest.raises(HTTPException):
         run(token)
-    assert run(token) == USER  # the 401 was not cached: asked again
+    with pytest.raises(HTTPException):
+        run(token)  # the 401 is remembered briefly: no second call
+    assert len(calls) == 1
+    auth._remote_denied.clear()  # the 60 s are over
+    assert run(token) == USER  # asked again
     assert run(token) == USER  # now a valid answer is cached
     assert len(calls) == 2
+
+
+def test_supabase_hiccups_are_not_negatively_cached(keys, monkeypatch):
+    """A 5xx from Supabase is not a verdict on the token: the next request asks again (B7)."""
+    calls = []
+
+    class Resp:
+        def __init__(self, code):
+            self.status_code = code
+
+        def json(self):
+            return {"id": USER}
+
+    class Client:
+        def __init__(self, codes):
+            self.codes = codes
+
+        async def get(self, *a, **k):
+            calls.append(1)
+            return Resp(self.codes.pop(0))
+
+    monkeypatch.setattr(auth, "_load_jwks", lambda force=False: {})
+    auth._remote_denied.clear()
+    token = make(keys, kid="unknown")
+    client = Client([503, 200])
+    monkeypatch.setattr(auth, "_client", lambda: client)
+    with pytest.raises(HTTPException):
+        run(token)
+    assert run(token) == USER and len(calls) == 2
 
 
 def test_remote_cache_never_outlives_exp(keys, monkeypatch):
@@ -189,7 +224,7 @@ def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
     issued before the restart and not yet expired, must NOT verify locally."""
     import supabase_admin
     now = int(time.time())
-    deleted, alive = USER, "87654321-4321-4321-a321-cba987654321"
+    deleted, alive, newcomer = USER, "87654321-4321-4321-a321-cba987654321", "11111111-2222-4333-a444-555555555555"
     asked = []
 
     async def exists(uid):
@@ -201,7 +236,7 @@ def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
     monkeypatch.setattr(supabase_admin, "auth_user_exists", exists, raising=False)
     auth.DELETED_USERS.clear()  # "restart": the memory of this process is gone
-    monkeypatch.setattr(auth, "PROCESS_STARTED_AT", now - 10, raising=False)
+    monkeypatch.setattr(auth, "PROCESS_STARTED_AT", now - 600, raising=False)  # restarted 10 min ago
     if hasattr(auth, "_boot_checked"):
         auth._boot_checked.clear()
 
@@ -210,14 +245,14 @@ def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
                           algorithm="ES256", headers={"kid": KID})
 
     with pytest.raises(HTTPException) as e:
-        run(jwt_for(deleted, now - 600))  # issued 10 min ago, before the restart
+        run(jwt_for(deleted, now - 900))  # issued 15 min ago, before the restart
     assert e.value.status_code == 401
     # a live user's pre-restart token still works, and is asked about once only
-    old_alive = jwt_for(alive, now - 600)
+    old_alive = jwt_for(alive, now - 900)
     assert run(old_alive) == alive and run(old_alive) == alive
     # a token issued after the restart never needs the check (a deleted user can't get one)
-    assert run(jwt_for(alive, now)) == alive
-    assert asked.count(alive) == 1
+    assert run(jwt_for(newcomer, now)) == newcomer
+    assert asked == [deleted, alive]
     auth.DELETED_USERS.clear()
 
 
