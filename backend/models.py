@@ -426,3 +426,22 @@ class AccessGrant(SQLModel, table=True):
     starts_at: datetime
     ends_at: Optional[datetime] = Field(default=None)
     code_id: int = Field(foreign_key="access_codes.id")
+
+
+class Commitment(SQLModel, table=True):
+    """A one-time dated commitment (e.g. 'Psicólogo $1,100 · 2026-12-30').
+    Enters dated_cashflow as kind='compromiso' so it reserves cash in mission,
+    GPS, calendar and push from a single source.  DELETE is soft (status →
+    cancelled); a fulfilled commitment stops reserving."""
+    __tablename__ = "commitments"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[str] = Field(default=None, sa_column=Column(PG_UUID(as_uuid=False), index=True, nullable=False))
+    name: str = Field(max_length=120)
+    amount: Decimal = Field(max_digits=14, decimal_places=2)
+    due_date: date                                       # the single date this commitment is due
+    account_id: Optional[int] = Field(default=None)      # source account (optional)
+    note: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    status: str = Field(default="pending", max_length=12) # pending | fulfilled | cancelled
+    matched_transaction_id: Optional[int] = Field(default=None)  # auto-match closes the cycle
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
