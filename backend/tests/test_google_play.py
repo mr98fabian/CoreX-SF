@@ -228,7 +228,8 @@ def test_rtdn_old_or_duplicate_event_never_degrades(client, google):
     r = push(client, 13, at_ms=old)
     assert r.json().get("duplicate") is True and row().plan == "freedom" and row().updated_at == stored
     google.tokens[TOKEN] = purchase(expiry=future(400))
-    at = int(time.time() * 1000) + 5000
+    time.sleep(0.01)
+    at = int(time.time() * 1000)  # not in the future: a future eventTime is clamped to now when stored
     push(client, 2, at_ms=at)
     after = row().updated_at
     assert push(client, 2, at_ms=at).json().get("duplicate") is True and row().updated_at == after
@@ -346,8 +347,8 @@ def test_unknown_kid_flood_fetches_google_certs_at_most_twice_and_is_rate_limite
     monkeypatch.setattr(gp, "_signing_key", REAL_SIGNING_KEY)
     monkeypatch.setattr(gp, "_fetch_google_certs", fake_fetch, raising=False)  # the new fetch
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", fake_fetch)             # the old one (PyJWKClient)
-    for name, value in (("_jwks", None), ("_jwks_keys", {}), ("_jwks_fetched_at", 0.0),
-                        ("_jwks_attempted_at", 0.0), ("_unknown_kids", {})):
+    for name, value in (("_jwks", None), ("_jwks_keys", {}), ("_jwks_fetched_at", float("-inf")),
+                        ("_jwks_attempted_at", float("-inf")), ("_unknown_kids", {})):
         monkeypatch.setattr(gp, name, value, raising=False)
 
     google.tokens[TOKEN] = purchase()
