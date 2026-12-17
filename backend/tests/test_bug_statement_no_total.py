@@ -305,7 +305,7 @@ def test_mission_response_contains_avisos_for_unknown():
 
 # ── Probe 5: Real API sync (POST /api/cuts → mission uses statement) ──
 
-def test_api_sync_cut_then_mission_uses_real_statement(client):
+def test_api_sync_cut_then_mission_uses_real_statement(client, monkeypatch):
     """Full round-trip: create account → dashboard shows aviso (unknown) →
     POST /api/cuts with the real statement → dashboard uses it. Re-POST = no duplicate."""
     from sqlmodel import Session, select
@@ -334,7 +334,7 @@ def test_api_sync_cut_then_mission_uses_real_statement(client):
         aid = a.id
 
     app.dependency_overrides[get_current_user_id] = lambda: U
-    helpers.today = lambda: HOY
+    monkeypatch.setattr(helpers, "today", lambda: HOY)  # restored after the test (a bare assignment leaked into the rest of the suite)
     try:
         # 1. Before sync: dashboard shows aviso for unknown statement
         dash = client.get("/api/dashboard", headers=H).json()
