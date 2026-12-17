@@ -12,8 +12,10 @@ without its Lemon variant. Secrets come from env vars only and are never logged.
   GOOGLE_PLAY_PACKAGE_NAME          default com.korexf.app
   GOOGLE_PLAY_PRODUCT_ID            default korex_annual
   GOOGLE_RTDN_AUDIENCE              audience of the Pub/Sub push OIDC token
+  GOOGLE_RTDN_SERVICE_ACCOUNT       the only service account allowed to push (required: 503 without it)
+  GOOGLE_RTDN_RATE_LIMIT            per-IP limit of /rtdn, default 60/minute
 """
-import base64, json, logging, os, time
+import asyncio, base64, json, logging, os, threading, time
 from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote
@@ -27,7 +29,7 @@ from sqlmodel import Session, select
 
 from auth import get_current_user_id
 from database import get_session
-from rate_limit import limiter
+from rate_limit import client_ip, limiter
 from models import Subscription
 from plan_guard import _parse_ts
 
@@ -231,30 +233,115 @@ async def verify_purchase(body: VerifyRequest, user_id: str = Depends(get_curren
 
 # ── RTDN (Pub/Sub push) ─────────────────────────────────────────────────────────────
 
-_jwks: Optional[jwt.PyJWKClient] = None
+# Google's signing certs (JWKS), cached in-process. A fetch happens at most once per
+# JWKS_MIN_REFRESH seconds whatever the pushes say, so a flood of forged `kid`s cannot turn
+# into a flood of requests to Google; a `kid` Google doesn't publish is remembered as unknown.
+JWKS_TTL = 3600            # Google rotates its keys over days; an hour is fresh enough
+JWKS_MIN_REFRESH = 60      # at most one fetch per minute (cold start, rotation, forged kids)
+UNKNOWN_KID_TTL = 300      # negative cache per kid
+UNKNOWN_KID_MAX = 1024     # bound the negative cache's memory
+MAX_EVENT_SKEW_MS = 5 * 60 * 1000  # eventTimeMillis beyond now + 5 min is forged or broken
+
+_jwks_lock = threading.Lock()
+_jwks_keys: dict = {}
+_jwks_fetched_at = float("-inf")
+_jwks_attempted_at = float("-inf")
+_unknown_kids: dict = {}
+
+
+def _fetch_google_certs() -> dict:
+    """The one network call of the push check (tests replace it). Runs in a worker thread."""
+    resp = httpx.get(GOOGLE_CERTS, timeout=10.0)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _refresh_jwks_locked(now: float) -> None:
+    global _jwks_keys, _jwks_fetched_at, _jwks_attempted_at
+    _jwks_attempted_at = now
+    try:
+        data = _fetch_google_certs()
+    except Exception as exc:
+        logger.warning(f"Google certs fetch failed: {type(exc).__name__}")
+        return
+    keys = {}
+    for jwk in data.get("keys") or []:
+        try:
+            keys[jwk["kid"]] = jwt.PyJWK(jwk).key
+        except Exception:
+            continue
+    if keys:
+        _jwks_keys, _jwks_fetched_at = keys, now
+        _unknown_kids.clear()
 
 
 def _signing_key(token: str):
-    global _jwks
-    if _jwks is None:
-        _jwks = jwt.PyJWKClient(GOOGLE_CERTS)
-    return _jwks.get_signing_key_from_jwt(token).key
+    """Google's public key for this token's kid, or None. Blocking (lock + possible fetch):
+    call it from a worker thread, never from the event loop."""
+    try:
+        kid = jwt.get_unverified_header(token).get("kid")
+    except jwt.InvalidTokenError:
+        return None
+    if not kid or not isinstance(kid, str):
+        return None
+    now = time.monotonic()
+    with _jwks_lock:
+        key = _jwks_keys.get(kid)
+        stale = now - _jwks_fetched_at > JWKS_TTL
+        if key is not None and not stale:
+            return key
+        if key is None and not stale and _unknown_kids.get(kid, 0.0) > now:
+            return None
+        if now - _jwks_attempted_at >= JWKS_MIN_REFRESH:
+            _refresh_jwks_locked(now)
+            key = _jwks_keys.get(kid)
+        if key is None:
+            if len(_unknown_kids) >= UNKNOWN_KID_MAX:
+                _unknown_kids.clear()
+            _unknown_kids[kid] = now + UNKNOWN_KID_TTL
+        return key  # a stale key is still served while a refresh is throttled
 
 
-def _verify_pubsub_jwt(request: Request, audience: str) -> bool:
+async def preload_jwks() -> None:
+    """Warm the cert cache at startup so the first push doesn't pay for the fetch."""
+    await asyncio.to_thread(_signing_key_preload)
+
+
+def _signing_key_preload() -> None:
+    with _jwks_lock:
+        if not _jwks_keys:
+            _refresh_jwks_locked(time.monotonic())
+
+
+def _verify_pubsub_jwt(request: Request, audience: str, sender: str) -> bool:
+    """Signature, audience, issuer AND the pinned sender. Blocking: run it in a worker thread."""
     auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
+    if not auth.startswith("Bearer ") or not sender:
         return False
     token = auth[7:]
     try:
-        claims = jwt.decode(token, _signing_key(token), algorithms=["RS256"], audience=audience,
+        key = _signing_key(token)
+        if key is None:
+            return False
+        claims = jwt.decode(token, key, algorithms=["RS256"], audience=audience,
                             options={"require": ["exp", "iat", "iss", "aud"]})
     except Exception:  # bad signature, wrong audience, expired, unreachable certs
         return False
     if claims.get("iss") not in GOOGLE_ISSUERS:
         return False
-    expected_sender = os.getenv("GOOGLE_RTDN_SERVICE_ACCOUNT", "").strip()  # optional: pin the push identity
-    return not expected_sender or (claims.get("email") == expected_sender and claims.get("email_verified") is True)
+    return claims.get("email") == sender and claims.get("email_verified") is True
+
+
+def _rtdn_rate_key(request: Request) -> str:
+    # by IP, never by bearer: a forger can mint a fresh (invalid) bearer per request
+    return "rtdn:" + client_ip(request)
+
+
+def _event_ms(ms) -> Optional[int]:
+    try:
+        return int(ms)
+    except (TypeError, ValueError):
+        return None
 
 
 def _ms_to_iso(ms) -> Optional[str]:
@@ -265,13 +352,16 @@ def _ms_to_iso(ms) -> Optional[str]:
 
 
 @router.post("/rtdn")
-@limiter.exempt  # Pub/Sub pushes from Google IPs; the OIDC JWT is the gate
+# Own per-IP limit instead of @limiter.exempt: a real RTDN volume is a handful of pushes a day,
+# and Pub/Sub retries a 429 with backoff, so nothing legitimate is lost.
+@limiter.limit(os.getenv("GOOGLE_RTDN_RATE_LIMIT", "60/minute"), key_func=_rtdn_rate_key)
 async def handle_rtdn(request: Request, session: Session = Depends(get_session)):
     audience = os.getenv("GOOGLE_RTDN_AUDIENCE", "").strip()
+    sender = os.getenv("GOOGLE_RTDN_SERVICE_ACCOUNT", "").strip()
     info = _service_account()
-    if not audience or info is None:  # fail closed; Pub/Sub retries non-2xx, nothing is lost
+    if not audience or not sender or info is None:  # fail closed; Pub/Sub retries non-2xx, nothing is lost
         return JSONResponse(status_code=503, content={"error": "Google Play notifications not configured"})
-    if not _verify_pubsub_jwt(request, audience):
+    if not await asyncio.to_thread(_verify_pubsub_jwt, request, audience, sender):
         return JSONResponse(status_code=401, content={"error": "Invalid push token"})
 
     try:
@@ -287,11 +377,19 @@ async def handle_rtdn(request: Request, session: Session = Depends(get_session))
         return JSONResponse(status_code=200, content={"ok": True, "ignored": "not a subscription"})
     kind = RTDN_TYPES.get(note.get("notificationType"), "UNKNOWN")
     token = note.get("purchaseToken") or ""
-    event_at = _ms_to_iso(data.get("eventTimeMillis"))
+    event_ms = _event_ms(data.get("eventTimeMillis"))
+    now_ms = int(time.time() * 1000)
+    if event_ms is not None and event_ms > now_ms + MAX_EVENT_SKEW_MS:
+        logger.warning(f"RTDN {kind} with eventTimeMillis in the future ignored")  # forged or broken clock
+        return JSONResponse(status_code=200, content={"ok": True, "ignored": "event time in the future"})
+    # the stored clock is never ahead of ours (a small skew is clamped to now)
+    event_at = _ms_to_iso(min(event_ms, now_ms)) if event_ms is not None else None
 
     row = session.exec(select(Subscription).where(Subscription.gp_purchase_token == token)).first()
-    # Ordering + idempotency (same rule as the Lemon webhook): nothing older than what we stored
-    if row is not None and event_at and _parse_ts(row.updated_at) and _parse_ts(event_at) <= _parse_ts(row.updated_at):
+    # Ordering + idempotency: nothing older than what we stored. updated_at is the clock of the
+    # store that charges the row (store_source), so it's only compared while that store is Google.
+    if row is not None and row.store_source == "google_play" and event_at and _parse_ts(row.updated_at) \
+            and _parse_ts(event_at) <= _parse_ts(row.updated_at):
         logger.info(f"Stale/duplicate RTDN ignored: {kind}")
         return JSONResponse(status_code=200, content={"ok": True, "duplicate": True})
 
@@ -308,9 +406,11 @@ async def handle_rtdn(request: Request, session: Session = Depends(get_session))
         return JSONResponse(status_code=200, content={"ok": True, "warning": "no user"})
     current = row or session.exec(select(Subscription).where(Subscription.user_id == user_id)).first()
 
+    # Google's answer decides, REVOKED included: a revoked/refunded purchase reads back as
+    # expired; the push type alone (sender-controlled) never ends access by itself.
     grants, status, period_end = _store_state(purchase, line)
-    if kind == "REVOKED":  # refunded / revoked: access ends now, whatever the line item says
-        grants, status = False, "expired"
+    if kind == "REVOKED" and grants:
+        logger.warning(f"RTDN REVOKED not confirmed by Google (state {status}): user={user_id}")
     if not grants and row is None:
         # a token we never stored (e.g. an old one after a re-subscribe) never downgrades the current row
         return JSONResponse(status_code=200, content={"ok": True, "ignored": "not the current purchase"})
