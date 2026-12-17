@@ -4,7 +4,7 @@
  * Conecta tu IA (with the real token, shown once) and by the tutorial (with a placeholder).
  * Neutral on purpose: no personal assistant names — each user names their own AI.
  */
-import { apiFetch } from '@/lib/api';
+import { apiFetch, type ApiError } from '@/lib/api';
 
 export const TOKEN_PLACEHOLDER = '<TU_TOKEN>';
 export const MCP_PATH_PLACEHOLDER = '<RUTA_DEL_MCP>';
@@ -62,11 +62,26 @@ TUS CUENTAS, SIEMPRE AL DÍA
  *  (PASO 1 needs write:accounts). Never write:payments without the user ticking it. */
 export const KIT_TOKEN_SCOPES = ['read:accounts', 'read:dashboard', 'read:plan', 'run:simulations', 'write:accounts'];
 
-/** One tap: creates a token with KIT_TOKEN_SCOPES. The plain token comes back exactly once. */
-export async function createKitToken(): Promise<string> {
+/** Creates a personal token. The plain token comes back exactly once. Minting needs a sign-in
+ *  from the last 15 min or the account password (server rule M4, 2026-12-17): without either the
+ *  server answers 403 reauth_required (isStepUpError) and the caller asks for the password. */
+export async function createToken(name: string, scopes: string[], password?: string): Promise<string> {
     const res = await apiFetch<{ token: string }>('/api/tokens', {
         method: 'POST',
-        body: JSON.stringify({ name: 'Mi asistente', scopes: KIT_TOKEN_SCOPES }),
+        body: JSON.stringify(password ? { name, scopes, password } : { name, scopes }),
     });
     return res.token;
+}
+
+/** One tap: creates a token with KIT_TOKEN_SCOPES. */
+export function createKitToken(password?: string): Promise<string> {
+    return createToken('Mi asistente', KIT_TOKEN_SCOPES, password);
+}
+
+/** 'reauth' = needs the password; 'wrong' = the password didn't match; null = another error. */
+export function isStepUpError(err: unknown): 'reauth' | 'wrong' | null {
+    const e = err as Partial<ApiError> | null;  // shape, not instanceof: works across module mocks
+    if (!e || e.status !== 403 || typeof e.message !== 'string') return null;
+    if (e.message.includes('wrong_password')) return 'wrong';
+    return e.message.includes('reauth_required') ? 'reauth' : null;
 }

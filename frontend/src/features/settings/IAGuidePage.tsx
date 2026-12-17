@@ -12,8 +12,9 @@ import { useEffectivePlan } from '@/hooks/useEffectivePlan';
 import { AmberRule, BankHeader, Section, StatePhrase } from '@/components/kx';
 import { AIKit } from '@/components/AIKit';
 import { useState } from 'react';
-import { useToast } from '@/components/ui/use-toast';
 import { createKitToken } from '@/lib/aiKit';
+import { useMintToken } from '@/hooks/useMintToken';
+import { StepUpPassword } from '@/components/StepUpPassword';
 
 type Step = { es: [string, string]; en: [string, string] };
 
@@ -50,15 +51,10 @@ export default function IAGuidePage() {
     const es = language === 'es';
     usePageTitle(es ? 'KoreX con tu IA' : 'KoreX with your AI');
     const { loading, paid } = useEffectivePlan();
-    const { toast } = useToast();
     const [kitToken, setKitToken] = useState<string | null>(null);
-    const [creating, setCreating] = useState(false);
-    const newToken = async () => {
-        setCreating(true);
-        try { setKitToken(await createKitToken()); }
-        catch { toast({ title: es ? 'No se pudo crear el token' : "Couldn't create the token", variant: 'destructive' }); }
-        finally { setCreating(false); }
-    };
+    // Minting may ask for the password first (recent sign-in rule, hooks/useMintToken)
+    const { creating, pending: stepUp, mint, confirm, cancel } = useMintToken(setKitToken);
+    const newToken = () => mint(createKitToken);
 
     return (
         <div className="kx-scope -m-4 min-h-full pb-8 md:-m-8 lg:pb-10">
@@ -112,6 +108,7 @@ export default function IAGuidePage() {
                         </Section>
                         {/* Same kit as Conecta tu IA, always viewable with <TU_TOKEN>; one tap gives a new token + full kit */}
                         {kitToken ? <AIKit token={kitToken} es={es} onceNotice /> : <AIKit es={es} onNewToken={newToken} creating={creating} />}
+                        {!kitToken && stepUp && <StepUpPassword onConfirm={confirm} onCancel={cancel} busy={creating} />}
                         <Link to="/dashboard/settings#ia" className="kx-press block rounded-2xl bg-kx-amber py-3.5 text-center text-[15px] font-bold text-kx-on-amber">
                             {es ? 'Crear mi token' : 'Create my token'}
                         </Link>

@@ -10,9 +10,10 @@ import { apiFetch } from '@/lib/api';
 import { MCP_REMOTE_URL } from '@/lib/backendUrl';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useToast } from '@/components/ui/use-toast';
 import { AIKit } from '@/components/AIKit';
-import { createKitToken, KIT_TOKEN_SCOPES } from '@/lib/aiKit';
+import { createKitToken, createToken, KIT_TOKEN_SCOPES } from '@/lib/aiKit';
+import { useMintToken } from '@/hooks/useMintToken';
+import { StepUpPassword } from '@/components/StepUpPassword';
 
 /**
  * "Conecta tu IA". Main path: connect by link (the remote MCP + OAuth, from the phone, nothing
@@ -47,11 +48,9 @@ export function ConnectAI() {
     const { language, t: tr } = useLanguage();
     const es = language === 'es';
     const { isDemo } = useAuth();
-    const { toast } = useToast();
     const [tokens, setTokens] = useState<ApiTokenRow[]>([]);
     const [name, setName] = useState('');
     const [scopes, setScopes] = useState<string[]>(DEFAULT_SCOPES);
-    const [creating, setCreating] = useState(false);
     const [newToken, setNewToken] = useState<string | null>(null);
     const [copied, setCopied] = useState<'token' | 'url' | null>(null);
     const [showKit, setShowKit] = useState(false);
@@ -74,37 +73,16 @@ export function ConnectAI() {
     const toggle = (scope: string) =>
         setScopes((s) => (s.includes(scope) ? s.filter((x) => x !== scope) : [...s, scope]));
 
+    // Minting may ask for the password first (recent sign-in rule, hooks/useMintToken)
+    const { creating, pending: stepUp, mint, confirm, cancel } = useMintToken((token) => {
+        setNewToken(token);
+        setAdvancedOpen(true);
+        setName('');
+        load();
+    });
     // One tap from the kit: new token with the kit's permissions, then the full kit with it
-    const createFromKit = async () => {
-        setCreating(true);
-        try {
-            setNewToken(await createKitToken());
-            setAdvancedOpen(true);
-            load();
-        } catch {
-            toast({ title: es ? 'No se pudo crear el token' : "Couldn't create the token", variant: 'destructive' });
-        } finally {
-            setCreating(false);
-        }
-    };
-
-    const create = async () => {
-        setCreating(true);
-        try {
-            const res = await apiFetch<{ token: string }>('/api/tokens', {
-                method: 'POST',
-                body: JSON.stringify({ name: name.trim() || 'Mi asistente', scopes }),
-            });
-            setNewToken(res.token);
-            setAdvancedOpen(true);
-            setName('');
-            load();
-        } catch {
-            toast({ title: es ? 'No se pudo crear el token' : "Couldn't create the token", variant: 'destructive' });
-        } finally {
-            setCreating(false);
-        }
-    };
+    const createFromKit = () => mint(createKitToken);
+    const create = () => mint((password) => createToken(name.trim() || 'Mi asistente', scopes, password));
 
     const revoke = async (id: number) => {
         if (!window.confirm(es ? '¿Revocar este token? La IA que lo use perderá el acceso al instante.' : 'Revoke this token? Any AI using it loses access immediately.')) return;
@@ -255,7 +233,8 @@ export function ConnectAI() {
                                     ))}
                                 </div>
                             </div>
-                            <Button variant="premium" onClick={create} disabled={creating || scopes.length === 0}>
+                            {stepUp && <StepUpPassword onConfirm={confirm} onCancel={cancel} busy={creating} />}
+                            <Button variant="premium" onClick={create} disabled={creating || stepUp || scopes.length === 0}>
                                 <KeyRound className="h-4 w-4 mr-1.5" />
                                 {es ? 'Crear token' : 'Create token'}
                             </Button>
