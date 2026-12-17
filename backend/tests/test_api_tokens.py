@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 import api_tokens
 import database
-from auth import get_current_user_id, DEMO_USER_ID
+from auth import get_current_user_id, get_session_claims, DEMO_USER_ID
 from main import app
 from models import Account, ApiToken, ApiTokenAudit, Subscription, Transaction
 
@@ -21,6 +21,7 @@ def clean():
     api_tokens._hits.clear()
     yield
     app.dependency_overrides.pop(get_current_user_id, None)
+    app.dependency_overrides.pop(get_session_claims, None)
     with Session(database.engine) as s:
         for model in (ApiTokenAudit, ApiToken, Transaction, Account, Subscription):
             for row in s.exec(select(model).where(model.user_id.in_([A, B]))).all():
@@ -28,8 +29,15 @@ def clean():
         s.commit()
 
 
+def fresh_session(user):
+    """Claims of a session that signed in just now (passes the M4 step-up with no password)."""
+    import time
+    return {"sub": user, "amr": [{"method": "password", "timestamp": int(time.time())}]}
+
+
 def login(user):
     app.dependency_overrides[get_current_user_id] = lambda: user
+    app.dependency_overrides[get_session_claims] = lambda: fresh_session(user)
 
 
 def set_plan(user, plan="velocity", status="active"):

@@ -20,7 +20,7 @@ from contextvars import ContextVar
 import secrets
 import time
 from collections import defaultdict, deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session, select
 
 import database
+import supabase_admin
 from database import request_session
 from auth import API_TOKEN_PREFIX, get_current_user_id
 from models import ApiToken, ApiTokenAudit
@@ -42,6 +43,10 @@ SCOPES = {
     "run:simulations": "Simular compras",
 }
 RATE_LIMIT_PER_MIN = 60
+REAUTH_MAX_AGE_S = 15 * 60          # a sign-in this recent mints a token with no password asked
+MANUAL_TOKEN_TTL = timedelta(days=90)
+REAUTH_REQUIRED = "reauth_required"  # 403 detail codes the app reads (never 401: that signs out)
+WRONG_PASSWORD = "wrong_password"
 
 # What an AI write changed (perf/actividad-detalle 2026-11-05). require_scope
 # installs a holder for kx_ requests; the handler fills it with audit_summary();
@@ -72,6 +77,41 @@ def sanitize_note(raw: Optional[str]) -> Optional[str]:
 _hits: dict[int, deque] = defaultdict(deque)
 
 
+def last_sign_in(claims: dict) -> Optional[int]:
+    """Unix time of the session's latest real sign-in: the newest `amr[].timestamp` of the
+    Supabase JWT (signed; a refresh keeps it, unlike iat). None if the token carries none."""
+    stamps = []
+    for entry in claims.get("amr") or []:
+        ts = entry.get("timestamp") if isinstance(entry, dict) else None
+        if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+            stamps.append(int(ts))
+    return max(stamps) if stamps else None
+
+
+def recently_signed_in(claims: dict, now: Optional[float] = None) -> bool:
+    signed_in = last_sign_in(claims)
+    if signed_in is None:
+        return False
+    return (now if now is not None else time.time()) - signed_in <= REAUTH_MAX_AGE_S
+
+
+async def step_up_ok(claims: dict, password: Optional[str]) -> Optional[str]:
+    """None if the caller may mint a token; else the 403 detail code. The password is checked
+    against Supabase with the email from the verified JWT (never from the request body)."""
+    if recently_signed_in(claims):
+        return None
+    if not password:
+        return REAUTH_REQUIRED
+    email = claims.get("email")
+    if not email:
+        return REAUTH_REQUIRED
+    try:
+        ok = await supabase_admin.password_ok(email, password)
+    except Exception:
+        raise HTTPException(status_code=502, detail="We couldn't reach the sign-in service. No token was created.")
+    return None if ok else WRONG_PASSWORD
+
+
 def generate_token() -> str:
     return API_TOKEN_PREFIX + secrets.token_urlsafe(32)
 
@@ -96,7 +136,8 @@ def _authenticate_token(raw: str, scope: str) -> ApiToken:
         row = session.exec(select(ApiToken).where(ApiToken.token_hash == hash_token(raw))).first()
         if not row or row.revoked_at is not None:
             raise HTTPException(status_code=401, detail="Invalid or revoked API token")
-        # OAuth access tokens expire; tokens created by hand have expires_at NULL and never do
+        # Every token minted now expires (OAuth: 1 h, manual: 90 days); a manual token minted
+        # before M4 (2026-12-17) has expires_at NULL and lives until revoked
         if row.expires_at is not None and row.expires_at <= datetime.utcnow():
             raise HTTPException(status_code=401, detail="Expired API token")
         if scope not in (row.scopes or []):

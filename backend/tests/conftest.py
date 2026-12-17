@@ -43,6 +43,15 @@ def reset_rate_limits():
     yield
 
 
+@pytest.fixture(autouse=True)
+def drop_session_claims_override():
+    """Helpers that log a user in also fake a fresh sign-in for the M4 step-up (minting kx_
+    tokens); some tests only pop get_current_user_id, so this never leaks to the next test."""
+    yield
+    from auth import get_session_claims
+    app.dependency_overrides.pop(get_session_claims, None)
+
+
 @pytest.fixture
 def client():
     """FastAPI TestClient with demo auth header pre-configured."""

@@ -11,7 +11,8 @@ import api_tokens
 import auth
 import database
 import supabase_admin
-from auth import get_current_user_id
+from auth import get_current_user_id, get_session_claims
+from tests.test_api_tokens import fresh_session
 from main import app
 from models import (Account, ApiToken, ApiTokenAudit, CoachProfile, CutHistory, Goal, OAuthCode, OAuthRefreshToken,
                     Subscription, Transaction, UserSettings)
@@ -63,6 +64,7 @@ def supa(monkeypatch):
 
 def login(uid):
     app.dependency_overrides[get_current_user_id] = lambda: uid
+    app.dependency_overrides[get_session_claims] = lambda: fresh_session(uid)  # minting needs a recent sign-in (M4)
 
 
 def seed(uid, client):

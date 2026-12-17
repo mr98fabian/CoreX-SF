@@ -81,6 +81,12 @@ def _load_jwks(force: bool = False) -> dict[str, jwt.PyJWK]:
 def _verify_locally(token: str) -> Optional[str]:
     """user_id if the token verifies locally; None if it can't be checked here
     (unknown alg/key). Raises 401 for expired / bad-signature / malformed."""
+    claims = _decode_locally(token)
+    return claims["sub"] if claims else None
+
+
+def _decode_locally(token: str) -> Optional[dict]:
+    """The verified claims (same checks as _verify_locally); None if they can't be checked here."""
     try:
         header = jwt.get_unverified_header(token)
     except jwt.PyJWTError:
@@ -101,7 +107,7 @@ def _verify_locally(token: str) -> Optional[str]:
                             options={"require": ["exp", "sub"]})
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
-    return claims["sub"]
+    return claims
 
 
 async def _verify_remotely(token: str) -> str:
@@ -154,6 +160,21 @@ async def get_current_user_id(authorization: Optional[str] = Header(None)) -> st
     if uid in DELETED_USERS:  # account deleted (routers/account.py): its still-unexpired JWT is dead too
         raise HTTPException(status_code=401, detail="This account was deleted")
     return uid
+
+
+async def get_session_claims(authorization: Optional[str] = Header(None)) -> dict:
+    """The claims of the app session JWT, for step-up checks (routers/tokens.py: minting an API
+    token needs a recent sign-in). Same acceptance as get_current_user_id — it runs first, so a
+    kx_ token, a bad or expired JWT, or a deleted account fail exactly as there. Read-only:
+    nothing is stored and the JWT's lifetime is unchanged. The demo token has no claims."""
+    uid = await get_current_user_id(authorization)
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    if DEMO_MODE_ENABLED and token == DEMO_TOKEN:
+        return {"sub": uid}
+    claims = _decode_locally(token)
+    if claims is None:  # remote fallback: Supabase itself just accepted this exact token
+        claims = jwt.decode(token, options={"verify_signature": False})
+    return claims
 
 
 # Users deleted in this process. Supabase stops their refresh tokens at once, but an access JWT

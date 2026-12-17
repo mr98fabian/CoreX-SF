@@ -25,7 +25,8 @@ from sqlmodel import Session, select
 import api_tokens
 import database
 import mcp_remote
-from auth import get_current_user_id
+from auth import get_current_user_id, get_session_claims
+from tests.test_api_tokens import fresh_session
 from main import app
 from models import (Account, ApiToken, ApiTokenAudit, Goal, OAuthClient, OAuthCode, OAuthRefreshToken,
                     Subscription)
@@ -72,6 +73,7 @@ def env(monkeypatch):
 
 def login(uid):
     app.dependency_overrides[get_current_user_id] = lambda: uid
+    app.dependency_overrides[get_session_claims] = lambda: fresh_session(uid)  # minting needs a recent sign-in (M4)
 
 
 def logout():
@@ -438,7 +440,9 @@ def test_register_payment_exists_but_never_runs_without_the_scope(client):
         assert s.exec(select(Account).where(Account.name == "Visa Oro")).one().balance == Decimal("1200.00")
 
 
-def test_expired_oauth_token_is_401_and_a_manual_token_never_expires(client):
+def test_expired_oauth_token_is_401_and_a_manual_token_expires_in_90_days(client):
+    """M4 (2026-12-17): a manual token is born with expires_at ≤ 90 days (it used to be NULL =
+    never); one minted before M4 (NULL) keeps working on the remote MCP and REST."""
     _, tokens = connect(client)
     with Session(database.engine) as s:
         row = s.exec(select(ApiToken).where(ApiToken.source == "oauth", ApiToken.user_id == U)).one()
@@ -448,9 +452,13 @@ def test_expired_oauth_token_is_401_and_a_manual_token_never_expires(client):
     assert client.get("/api/accounts", headers={"Authorization": f"Bearer {tokens['access_token']}"}).status_code == 401
     manual = manual_token(client)
     with Session(database.engine) as s:
-        assert s.exec(select(ApiToken).where(ApiToken.source == "manual", ApiToken.user_id == U)).one().expires_at is None
-    assert rpc(client, "tools/list", token=manual).status_code == 200
-    assert client.get("/api/accounts", headers={"Authorization": f"Bearer {manual}"}).status_code == 200
+        exp = s.exec(select(ApiToken).where(ApiToken.source == "manual", ApiToken.user_id == U)).one().expires_at
+        assert exp is not None and exp <= datetime.utcnow() + timedelta(days=90)
+        legacy = api_tokens.generate_token()
+        s.add(ApiToken(user_id=U, name="pre-M4", token_hash=api_tokens.hash_token(legacy), scopes=KIT)); s.commit()
+    for tok in (manual, legacy):
+        assert rpc(client, "tools/list", token=tok).status_code == 200
+        assert client.get("/api/accounts", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
 
 
 def test_oauth_connections_share_the_10_token_cap(client):
