@@ -196,8 +196,11 @@ async def _fetch_subscription(sub_id: str) -> Optional[dict]:
 def _apply_subscription(session: Session, user_id: str, sub: dict, existing: Optional[Subscription],
                         event_ts: Optional[str]) -> str:
     sub_id = str(sub.get("id", ""))
-    # Ordering: Stripe retries and may deliver out of order — nothing older than what we stored
-    if existing and existing.ls_subscription_id == sub_id:
+    # Ordering: Stripe retries and may deliver out of order — nothing older than what we stored.
+    # updated_at is the clock of the store charging the row (store_source): only Stripe's own
+    # clock orders Stripe events, so another store's timestamp (RTDN, Apple) never makes a later
+    # Stripe event "stale".
+    if existing and existing.store_source == STORE and existing.ls_subscription_id == sub_id:
         if event_ts and existing.updated_at and _parse_ts(event_ts) and _parse_ts(existing.updated_at) \
                 and _parse_ts(event_ts) < _parse_ts(existing.updated_at):
             return "stale"

@@ -128,6 +128,15 @@ def on_startup():
     seed_data()
     logger.info("✅ KoreX API ready — tables verified, seed data loaded.")
 
+# Google Play RTDN: warm Google's cert cache so the first push doesn't fetch it (only when RTDN is set up)
+@app.on_event("startup")
+async def preload_google_certs():
+    import asyncio
+    import os
+    if os.getenv("GOOGLE_RTDN_AUDIENCE", "").strip():
+        from routers import google_play
+        app.state.jwks_task = asyncio.create_task(google_play.preload_jwks())
+
 # ── Health Check ─────────────────────────────────────────────
 @app.get("/health")
 @limiter.exempt
