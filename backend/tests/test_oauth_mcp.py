@@ -516,3 +516,50 @@ def test_one_head_and_the_migration_goes_up_and_down_clean():
         insp = sa.inspect(conn)
         assert set(insp.get_table_names()) == {"api_tokens"}
         assert {c["name"] for c in insp.get_columns("api_tokens")} == {"id", "user_id", "name", "token_hash"}
+
+
+# ── Seguridad bajos 2026-12-17 (B2, B3) ──────────────────────────────────────────────
+
+def _client_count():
+    with Session(database.engine) as s:
+        return len(s.exec(select(OAuthClient)).all())
+
+
+def test_b2_dcr_caps_redirect_uris_their_length_and_the_body(client):
+    before = _client_count()
+    six = [f"https://app{i}.example/cb" for i in range(6)]
+    assert register(client, redirect_uris=six).status_code == 400
+    base = "https://claude.ai/cb/"
+    assert register(client, redirect_uris=[base + "a" * (513 - len(base))]).status_code == 400
+    assert register(client, client_name="x" * 20_000).status_code == 400  # body over the cap
+    assert _client_count() == before  # nothing was created
+    # at the limits it still works: 5 URIs of 512 characters
+    five = [f"https://app{i}.example/" + "a" * (512 - len(f"https://app{i}.example/")) for i in range(5)]
+    r = register(client, redirect_uris=five)
+    assert r.status_code == 201 and r.json()["redirect_uris"] == five
+
+
+def test_b3_concurrent_refreshes_with_the_same_token_only_one_wins(client, monkeypatch):
+    """Two refreshes with the same token interleaved (both read it before either rotates it):
+    exactly one succeeds; the other is rejected as reuse and the family is revoked."""
+    client_id, tokens = connect(client)
+    results = {}
+    real_access = oauth._access
+
+    def interleave(s, user_id):
+        if "inner" not in results:  # request A has read the token; B runs entirely now
+            results["inner"] = None
+            results["inner"] = refresh(client, client_id, tokens["refresh_token"])
+        return real_access(s, user_id)
+
+    monkeypatch.setattr(oauth, "_access", interleave)
+    outer = refresh(client, client_id, tokens["refresh_token"])
+    inner = results["inner"]
+    codes = sorted([outer.status_code, inner.status_code])
+    assert codes == [200, 400], (outer.text, inner.text)
+    loser = outer if outer.status_code == 400 else inner
+    assert loser.json()["error"] == "invalid_grant"
+    winner = inner if loser is outer else outer
+    monkeypatch.setattr(oauth, "_access", real_access)
+    # reuse detection ran: the winner's fresh refresh token is dead too (family revoked)
+    assert refresh(client, client_id, winner.json()["refresh_token"]).status_code == 400
