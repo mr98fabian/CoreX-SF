@@ -78,3 +78,54 @@ def test_switch_is_off_and_no_global_token_state():
     assert transactions.PLAID_IN_APP_ENABLED is False
     plaid_names = [n for n in vars(transactions) if "plaid" in n.lower()]
     assert plaid_names == ["PLAID_IN_APP_ENABLED"]  # no module-level token store
+
+
+# ── Misión 2026-12-17-autosync-plaid: the per-user auto-sync, with its flag OFF ──
+# Plaid came back per user (plaid_items, encrypted token, owner-only /api/autosync/*), but only
+# behind AUTOSYNC_PLAID_ENABLED. Off (the default) = the backend behaves exactly as before.
+
+AUTOSYNC_ROUTES = [
+    ("GET", "/api/autosync"), ("POST", "/api/autosync/link-token"), ("POST", "/api/autosync/items"),
+    ("PUT", "/api/autosync/items/1/mapping"), ("DELETE", "/api/autosync/items/1"),
+    ("POST", "/api/autosync/run"), ("GET", "/api/autosync/runs"),
+]
+
+
+@pytest.fixture
+def autosync_off(monkeypatch):
+    import autosync
+    monkeypatch.delenv("AUTOSYNC_PLAID_ENABLED", raising=False)
+    # even with credentials present, no flag = off
+    monkeypatch.setenv("PLAID_CLIENT_ID", "x")
+    monkeypatch.setenv("PLAID_SECRET", "y")
+    calls = []
+    monkeypatch.setattr(autosync, "get_gateway", lambda: calls.append("gateway") or None)
+    return calls
+
+
+@pytest.mark.parametrize("method,path", AUTOSYNC_ROUTES)
+def test_autosync_flag_off_routes_answer_404_even_logged_in(client, autosync_off, as_user, method, path):
+    as_user(USER_A)
+    r = client.request(method, path, json={"public_token": "public-x", "plaid_account_id": "p", "account_id": 1})
+    assert r.status_code == 404, (path, r.status_code)
+    assert autosync_off == []
+
+
+def test_autosync_flag_off_loop_does_nothing(autosync_off):
+    import autosync
+    assert autosync.configured() is False
+    assert autosync.run_once() == {"skipped": "not configured"}
+    assert autosync_off == []
+
+
+def test_autosync_has_no_module_level_token_state():
+    """H-01 must not come back: tokens live only in plaid_items (encrypted), per user."""
+    import autosync
+    import plaid_gateway
+    from routers import autosync as autosync_router
+    for mod in (autosync, plaid_gateway, autosync_router):
+        for name, value in vars(mod).items():
+            if name.startswith("__"):
+                continue
+            assert not (isinstance(value, (dict, list, set)) and any("access" in str(v) for v in value)), (mod, name)
+            assert not (isinstance(value, str) and value.startswith("access-")), (mod, name)

@@ -52,6 +52,18 @@ describe('Suscripciones', () => {
         expect([...el.querySelectorAll('[data-testid="logo-monogram"]')].map((m) => m.textContent)).toEqual(['G', 'S']);
     });
 
+    it('shows «¿Sigue viva?» only on an active subscription the auto-sync flagged (ES and EN)', () => {
+        const flagged: SubsResponse = { ...DATA, items: DATA.items.map((s) => (s.id === 2 ? { ...s, sigue_viva: true } : s)) };
+        const el = render(<SubscriptionsView data={flagged} es onAdd={() => {}} onEdit={() => {}} />);
+        const marks = el.querySelectorAll('[data-testid="sub-alive-check"]');
+        expect(marks.length).toBe(1);
+        expect(marks[0].textContent).toContain('¿Sigue viva?');
+        act(() => root.render(<SubscriptionsView data={flagged} es={false} onAdd={() => {}} onEdit={() => {}} />));
+        expect(el.querySelector('[data-testid="sub-alive-check"]')?.textContent).toContain('Still active?');
+        act(() => root.render(<SubscriptionsView data={DATA} es onAdd={() => {}} onEdit={() => {}} />));
+        expect(el.querySelector('[data-testid="sub-alive-check"]')).toBeNull();
+    });
+
     it('falls back to the monogram for an unsafe src', () => {
         const el = render(<AccountLogo name="Chase" src="http://evil.example/x.png" />);
         expect(el.querySelector('img')).toBeNull();

@@ -77,15 +77,22 @@ def sync_status(tz: Optional[str] = Query(None, max_length=64),
     return _status(user_id, tz)
 
 
+def record_sync(session, user_id: str, source: str, when: Optional[datetime] = None) -> datetime:
+    """THE write of SyncState: POST /mark (operator) and the auto-sync batch (autosync.py, source
+    "automatica", the real time the batch finished). Returns the time stored (UTC, naive)."""
+    when = when or datetime.utcnow()
+    row = get_or_create_for_user(session, SyncState, user_id)
+    row.last_sync_at, row.last_source = when, source
+    session.add(row)
+    session.commit()
+    return when
+
+
 @router.post("/mark")
 def sync_mark(body: MarkBody, tz: Optional[str] = Query(None, max_length=64),
               user_id: str = Depends(require_scope("write:accounts"))):
     source = body.source
-    now = datetime.utcnow()
     with request_session() as s:
-        row = get_or_create_for_user(s, SyncState, user_id)
-        row.last_sync_at, row.last_source = now, source
-        s.add(row)
-        s.commit()
+        record_sync(s, user_id, source)
     audit_summary(f"Sincronización registrada · {source}")
     return _status(user_id, tz)
