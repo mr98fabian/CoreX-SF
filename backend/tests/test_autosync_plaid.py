@@ -548,7 +548,7 @@ def test_autosync_migration_single_head_rls_up_and_down():
     spec = importlib.util.spec_from_file_location("mig_autosync", path)
     mig = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mig)
-    assert mig.down_revision == "a7d4e2c9f1b3"
+    assert mig.down_revision == "a2d5f8c3b917"
     text = path.read_text(encoding="utf-8")
     assert "plaid_items ENABLE ROW LEVEL SECURITY" in text and "plaid_sync_runs ENABLE ROW LEVEL SECURITY" in text
     assert "CREATE POLICY" not in text
