@@ -76,8 +76,9 @@ def test_kx_token_rejected_on_web_endpoints():
     assert e.value.status_code == 403
 
 
-def test_remote_fallback_never_caches_an_invalid_token(keys, monkeypatch):
-    """Unknown kid → can't verify locally → Supabase decides; a 401 is not cached."""
+def test_remote_fallback_never_caches_an_invalid_token_as_valid(keys, monkeypatch):
+    """Unknown kid → can't verify locally → Supabase decides. A 401 is remembered as a 401 for
+    REMOTE_DENY_TTL_S only (B7), never as a valid user; after it, Supabase is asked again."""
     calls = []
 
     class Resp:
@@ -99,11 +100,45 @@ def test_remote_fallback_never_caches_an_invalid_token(keys, monkeypatch):
     token = make(keys, kid="unknown")
     client = Client([401, 200, 200])
     monkeypatch.setattr(auth, "_client", lambda: client)
+    auth._remote_denied.clear()
     with pytest.raises(HTTPException):
         run(token)
-    assert run(token) == USER  # the 401 was not cached: asked again
+    with pytest.raises(HTTPException):
+        run(token)  # the 401 is remembered briefly: no second call
+    assert len(calls) == 1
+    auth._remote_denied.clear()  # the 60 s are over
+    assert run(token) == USER  # asked again
     assert run(token) == USER  # now a valid answer is cached
     assert len(calls) == 2
+
+
+def test_supabase_hiccups_are_not_negatively_cached(keys, monkeypatch):
+    """A 5xx from Supabase is not a verdict on the token: the next request asks again (B7)."""
+    calls = []
+
+    class Resp:
+        def __init__(self, code):
+            self.status_code = code
+
+        def json(self):
+            return {"id": USER}
+
+    class Client:
+        def __init__(self, codes):
+            self.codes = codes
+
+        async def get(self, *a, **k):
+            calls.append(1)
+            return Resp(self.codes.pop(0))
+
+    monkeypatch.setattr(auth, "_load_jwks", lambda force=False: {})
+    auth._remote_denied.clear()
+    token = make(keys, kid="unknown")
+    client = Client([503, 200])
+    monkeypatch.setattr(auth, "_client", lambda: client)
+    with pytest.raises(HTTPException):
+        run(token)
+    assert run(token) == USER and len(calls) == 2
 
 
 def test_remote_cache_never_outlives_exp(keys, monkeypatch):
@@ -148,3 +183,101 @@ def test_last_sign_in_ignores_junk_and_takes_the_newest():
     assert api_tokens.last_sign_in({"amr": [{"timestamp": 10}, {"timestamp": 30}, {"timestamp": 20}]}) == 30
     assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60) is True
     assert api_tokens.recently_signed_in({"amr": [{"timestamp": 1000}]}, now=1000 + 15 * 60 + 1) is False
+
+
+# ── Seguridad bajos 2026-12-17 (B1, B6, B7) ──────────────────────────────────────────
+
+def test_b1_failing_jwks_is_throttled_and_fetched_off_the_event_loop(keys, monkeypatch):
+    """Supabase JWKS down: 10 requests with an unknown kid → ≤ 2 fetches (failed attempts count
+    for the throttle), and no fetch runs on the event loop's thread."""
+    import threading
+    import httpx
+    fetch_threads = []
+
+    def failing_get(*a, **k):
+        fetch_threads.append(threading.get_ident())
+        raise httpx.ConnectError("jwks down")
+
+    monkeypatch.setattr(auth.httpx, "get", failing_get)
+    monkeypatch.setattr(auth, "_jwks", {})
+    monkeypatch.setattr(auth, "_jwks_at", 0.0)
+    monkeypatch.setattr(auth, "_jwks_attempted_at", float("-inf"), raising=False)
+
+    async def remote_says_no(token):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    monkeypatch.setattr(auth, "_verify_remotely", remote_says_no)
+    token = make(keys, kid="rotated-kid")
+
+    async def ten_requests():
+        for _ in range(10):
+            with pytest.raises(HTTPException):
+                await auth.get_current_user_id(f"Bearer {token}")
+        return threading.get_ident()
+
+    loop_thread = asyncio.run(ten_requests())
+    assert 1 <= len(fetch_threads) <= 2
+    assert loop_thread not in fetch_threads
+
+
+def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
+    """Account deleted, then the backend restarts (in-memory DELETED_USERS is empty): its JWT,
+    issued before the restart and not yet expired, must NOT verify locally."""
+    import supabase_admin
+    now = int(time.time())
+    deleted, alive, newcomer = USER, "87654321-4321-4321-a321-cba987654321", "11111111-2222-4333-a444-555555555555"
+    asked = []
+
+    async def exists(uid):
+        asked.append(uid)
+        return uid != deleted
+
+    monkeypatch.setenv("SUPABASE_URL", "https://supa.test")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
+    monkeypatch.setattr(supabase_admin, "auth_user_exists", exists, raising=False)
+    auth.DELETED_USERS.clear()  # "restart": the memory of this process is gone
+    monkeypatch.setattr(auth, "PROCESS_STARTED_AT", now - 600, raising=False)  # restarted 10 min ago
+    if hasattr(auth, "_boot_checked"):
+        auth._boot_checked.clear()
+
+    def jwt_for(sub, iat):
+        return jwt.encode({"sub": sub, "aud": "authenticated", "iat": iat, "exp": iat + 3600}, keys,
+                          algorithm="ES256", headers={"kid": KID})
+
+    with pytest.raises(HTTPException) as e:
+        run(jwt_for(deleted, now - 900))  # issued 15 min ago, before the restart
+    assert e.value.status_code == 401
+    # a live user's pre-restart token still works, and is asked about once only
+    old_alive = jwt_for(alive, now - 900)
+    assert run(old_alive) == alive and run(old_alive) == alive
+    # a token issued after the restart never needs the check (a deleted user can't get one)
+    assert run(jwt_for(newcomer, now)) == newcomer
+    assert asked == [deleted, alive]
+    auth.DELETED_USERS.clear()
+
+
+def test_b7_garbage_token_is_negatively_cached(keys, monkeypatch):
+    """The same junk token 5 times in a row → at most 1 outgoing call to Supabase."""
+    calls = []
+
+    class Resp:
+        status_code = 401
+
+        def json(self):
+            return {}
+
+    class Client:
+        async def get(self, *a, **k):
+            calls.append(1)
+            return Resp()
+
+    monkeypatch.setattr(auth, "_load_jwks", lambda force=False: {})
+    monkeypatch.setattr(auth, "_client", lambda: Client())
+    if hasattr(auth, "_remote_denied"):
+        auth._remote_denied.clear()
+    junk = make(ec.generate_private_key(ec.SECP256R1()), kid="never-published")
+    for _ in range(5):
+        with pytest.raises(HTTPException) as e:
+            run(junk)
+        assert e.value.status_code == 401
+    assert len(calls) <= 1

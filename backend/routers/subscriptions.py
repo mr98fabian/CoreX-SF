@@ -77,11 +77,22 @@ class CheckoutResponse(BaseModel):
     checkout_url: str
 
 
+def had_subscription(row: Optional[Subscription]) -> bool:
+    """True if this user already had a subscription or a trial in any store. Rows are only written
+    by a store (Stripe, Google Play, Apple, legacy Lemon Squeezy), so any store id, a paid plan or
+    a non-Stripe source means the free trial was already offered once (B4: no chained trials)."""
+    if row is None:
+        return False
+    return bool(row.ls_subscription_id or row.gp_purchase_token or row.plan != "starter"
+                or row.store_source != STORE)
+
+
 @router.post("/checkout", response_model=CheckoutResponse)
 async def create_checkout(body: CheckoutRequest, user_id: str = Depends(get_current_user_id)):
     with request_session() as s:
         if entitlement(s, user_id)["plan"] == "founder":  # can't pay for what they already have
             raise HTTPException(status_code=409, detail="This account already has full access.")
+        trial_used = had_subscription(s.exec(select(Subscription).where(Subscription.user_id == user_id)).first())
     if not _env("STRIPE_SECRET_KEY"):
         raise HTTPException(status_code=503, detail="Payment system not configured. Contact support.")
 
@@ -105,7 +116,7 @@ async def create_checkout(body: CheckoutRequest, user_id: str = Depends(get_curr
         "success_url": f"{FRONTEND_URL}/dashboard/settings?tab=subscription&checkout=success",
         "cancel_url": f"{FRONTEND_URL}/dashboard/settings?tab=subscription",
     }
-    if TRIAL_DAYS > 0:
+    if TRIAL_DAYS > 0 and not trial_used:  # one free trial per user, ever
         form["subscription_data[trial_period_days]"] = str(TRIAL_DAYS)
     if body.email:
         form["customer_email"] = body.email
@@ -269,6 +280,8 @@ async def handle_webhook(request: Request, session: Session = Depends(get_sessio
         result = _apply_subscription(session, user_id, obj, existing, event_ts)
     elif etype == "invoice.payment_failed":
         user_id, existing = find(None, _invoice_subscription(obj))
+        if existing and existing.store_source != STORE:  # a row another store charges now (B5)
+            existing = None
         if existing:  # keep plan + subscription id; Stripe retries the charge (dunning)
             existing.status = "past_due"
             session.add(existing); session.commit()
@@ -276,7 +289,7 @@ async def handle_webhook(request: Request, session: Session = Depends(get_sessio
         result = "past_due"
     elif etype in ("invoice.paid", "invoice.payment_succeeded"):
         user_id, existing = find(None, _invoice_subscription(obj))
-        if existing and existing.status == "past_due":
+        if existing and existing.store_source == STORE and existing.status == "past_due":
             existing.status = "active"
             session.add(existing); session.commit()
             logger.info(f"Payment recovered, subscription reactivated: user={user_id}")

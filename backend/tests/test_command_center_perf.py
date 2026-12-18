@@ -270,5 +270,5 @@ def test_sql_statements(user, persona):
     # transactions only when a debt has a recorded cut (payments since it). Was 11 for María.
     own = [t for t in seen if t not in ("subscriptions", "access_grants", "users")]
     assert set(own) <= {"accounts", "user_settings", "cashflow_items", "recurring_subscriptions",
-                        "cut_history", "transactions", "movement_log"}, own
-    assert len(own) <= (6 if persona is maria else 7), own
+                        "commitments", "cut_history", "transactions", "movement_log"}, own
+    assert len(own) <= (7 if persona is maria else 8), own

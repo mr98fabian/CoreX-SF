@@ -18,3 +18,14 @@ def test_postgres_only_and_downgrade_does_not_reopen():
     down = MIG[MIG.index("def downgrade"):]
     assert "DISABLE ROW LEVEL SECURITY" not in down and "CREATE POLICY" not in down
     assert "down_revision: Union[str, None] = 'a9e3c7d1f5b2'" in MIG
+
+
+def test_commitments_migration_enables_rls_postgres_only():
+    """Fix PR #53: the commitments table follows the deny-by-default rule."""
+    mig = next((Path(__file__).resolve().parents[1] / "alembic" / "versions")
+               .glob("a2d5f8c3b917_*.py")).read_text(encoding="utf-8")
+    up = mig[mig.index("def upgrade"):mig.index("def downgrade")]
+    assert up.index("op.create_table(") < up.index("ENABLE ROW LEVEL SECURITY")
+    assert "ALTER TABLE public.commitments ENABLE ROW LEVEL SECURITY" in up
+    assert 'dialect.name == "postgresql"' in up
+    assert "CREATE POLICY" not in mig

@@ -45,6 +45,19 @@ async def get_auth_user(user_id: str) -> Optional[dict]:
     return {"email": body.get("email") or "", "providers": sorted(providers)}
 
 
+async def auth_user_exists(user_id: str, timeout: float = 5.0) -> Optional[bool]:
+    """True / False when Supabase answers; None when it can't be asked (network, 5xx). Used by
+    auth.py (B6) for JWTs issued before a restart; short timeout, it sits on a request path."""
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.get(f"{_url()}/auth/v1/admin/users/{user_id}", headers=_admin_headers())
+    except httpx.HTTPError:
+        return None
+    if r.status_code == 404:
+        return False
+    return True if r.status_code == 200 else None
+
+
 async def password_ok(email: str, password: str) -> bool:
     """The same check as signing in with email + password."""
     async with httpx.AsyncClient(timeout=TIMEOUT) as c:

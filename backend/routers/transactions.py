@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from core_engine.calculators import calculate_minimum_payment
 
 from routers.engagement import award_once
+from routers.commitments import try_match_commitments
 
 from velocity_engine import payment_impact
 from helpers import is_payment_category
@@ -82,6 +83,16 @@ def _create_tx_record(session, tx: TransactionCreate, user_id: str, manual: bool
     with bypass_fk(session):
         session.commit()
     session.refresh(db_tx)
+    # Auto-close a pending one-time commitment this payment settles. Best effort:
+    # the transaction is already committed, so a failed match never undoes it.
+    try:
+        if try_match_commitments(session, user_id, db_tx):
+            session.commit()
+            session.refresh(db_tx)  # commit expires it; the response dumps its fields
+    except Exception as exc:  # noqa: BLE001 — matching must never break tx creation
+        session.rollback()
+        session.refresh(db_tx)
+        print(f"[transactions] commitment match skipped for tx {db_tx.id}: {exc!r}")
     if (tx.category or "").lower() in ("payment", "debt payment") and Decimal(str(tx.amount)) > 0:
         award_once(session, user_id, "payment", f"tx:{db_tx.id}")  # habit points, never by amount
         session.commit()
