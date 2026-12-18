@@ -173,10 +173,12 @@ def load_cashflow_inputs(session, user_id: str) -> dict:
     reads its tuples from here, so they can't drift apart.
     Returns the rows and the (amount, frequency, is_income) tuples."""
     from sqlmodel import select
-    from models import CashflowItem, RecurringSubscription
+    from models import CashflowItem, Commitment, RecurringSubscription
     items = session.exec(select(CashflowItem).where(CashflowItem.user_id == user_id)).all()
     active_subs = session.exec(select(RecurringSubscription).where(
         RecurringSubscription.user_id == user_id, RecurringSubscription.status == "active")).all()
+    pending_commitments = session.exec(select(Commitment).where(
+        Commitment.user_id == user_id, Commitment.status == "pending")).all()
     # A living expense whose normalised name matches an ACTIVE subscription is the
     # same service typed twice: it counts once, on the subscription side (same rule
     # as Análisis). Nothing is deleted. Cancelled subscriptions never count.
@@ -190,6 +192,7 @@ def load_cashflow_inputs(session, user_id: str) -> dict:
         "subscriptions": [(s.amount, s.frequency) for s in active_subs],
         "active_subs": active_subs,
         "dupes": dupes,
+        "commitments": pending_commitments,
     }
 
 
@@ -356,10 +359,12 @@ def subscription_occurs_on(sub, d) -> bool:
 
 def dated_cashflow(session, user_id: str, start, days: int, data: dict | None = None):
     """Dated incomes/expenses for the attack and the daily mission (safe equity):
-    recurring items + charges of ACTIVE subscriptions that have a next_charge_date.
+    recurring items + charges of ACTIVE subscriptions that have a next_charge_date
+    + pending one-time commitments (kind='compromiso').
     A recurring item that duplicates a DATED subscription is dropped (the service
     is charged once, on the subscription's day); if the subscription has no date,
-    the recurring item stays so the service is not lost from this path."""
+    the recurring item stays so the service is not lost from this path.
+    An overdue commitment (date < start) reserves immediately on start."""
     from datetime import timedelta
     data = data if data is not None else load_cashflow_inputs(session, user_id)  # already read? pass it
     dated = [s for s in data["active_subs"] if s.next_charge_date]
@@ -371,6 +376,18 @@ def dated_cashflow(session, user_id: str, start, days: int, data: dict | None = 
         if dates:
             expenses.append({"name": s.name, "amount": abs(Decimal(str(s.amount))), "dates": dates,
                              "kind": "suscripcion", "id": s.id, "logo_url": s.logo_url, "account_id": s.account_id})
+    # One-time commitments (pending only — fulfilled/cancelled already filtered by load_cashflow_inputs)
+    end = start + timedelta(days=days)
+    for c in data.get("commitments", []):
+        if c.due_date < start:
+            # Overdue: reserve immediately (today)
+            d = start
+        elif c.due_date < end:
+            d = c.due_date
+        else:
+            continue  # outside the window
+        expenses.append({"name": c.name, "amount": abs(Decimal(str(c.amount))), "dates": {d},
+                         "kind": "compromiso", "id": c.id, "account_id": c.account_id})
     return incomes, expenses
 
 
@@ -530,6 +547,8 @@ def calendar_month(session, user_id: str, year: int, month: int, plan_limit: int
             row = {"nombre": e["name"], "monto": q(e["amount"]), "tipo": e.get("kind", "gasto")}
             if row["tipo"] == "suscripcion":
                 row.update({"id": e.get("id"), "logo_url": e.get("logo_url"), "cuenta": names.get(e.get("account_id"))})
+            elif row["tipo"] == "compromiso":
+                row.update({"id": e.get("id"), "cuenta": names.get(e.get("account_id"))})
             cobros.append(row)
         for a, ma in zip(debts, cycle):
             stmt = cycle_min.get(a.id)
