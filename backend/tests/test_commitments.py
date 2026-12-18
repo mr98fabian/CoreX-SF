@@ -345,3 +345,61 @@ def test_auto_match_transaction_fulfills_commitment():
         if matched:
             assert c.status == "fulfilled"
             assert c.matched_transaction_id == txid
+
+
+# ═══════════════════════════════════════════════════════════════
+# 6. CYCLE CLOSURE WIRED END-TO-END (fix PR #53)
+#    The real endpoint must call try_match_commitments.
+# ═══════════════════════════════════════════════════════════════
+
+def _pending_commitment_on_checking():
+    _seed_regression()
+    _login()
+    with Session(database.engine) as s:
+        checking = s.exec(select(Account).where(Account.user_id == U, Account.name == "Checking")).one()
+        c = Commitment(user_id=U, name="Psicólogo", amount=D("1100"), due_date=date(2026, 12, 30),
+                       account_id=checking.id)
+        s.add(c); s.commit(); s.refresh(c)
+        return checking.id, c.id
+
+
+@pytest.mark.parametrize("path", ["/api/transactions", "/api/transactions/manual"])
+def test_endpoint_transaction_auto_fulfills_commitment(client, path):
+    acc_id, cid = _pending_commitment_on_checking()
+    # $1,080 is within 5% of $1,100; Dec 28 is within ±3 days of Dec 30
+    r = client.post(path, json={"account_id": acc_id, "amount": "-1080.00", "date": "2026-12-28",
+                                "description": "Psicóloga", "category": "Healthcare"})
+    assert r.status_code == 200, r.text
+    txid = r.json()["id"]
+    with Session(database.engine) as s:
+        c = s.exec(select(Commitment).where(Commitment.id == cid)).one()
+        assert c.status == "fulfilled"
+        assert c.matched_transaction_id == txid
+
+
+@pytest.mark.parametrize("amount,day", [("-900.00", "2026-12-30"),   # amount off by >5%
+                                         ("-1100.00", "2027-01-05")])  # date off by >3 days
+def test_endpoint_non_matching_transaction_keeps_commitment_pending(client, amount, day):
+    acc_id, cid = _pending_commitment_on_checking()
+    r = client.post("/api/transactions", json={"account_id": acc_id, "amount": amount, "date": day,
+                                               "description": "Otro gasto", "category": "Healthcare"})
+    assert r.status_code == 200, r.text
+    with Session(database.engine) as s:
+        c = s.exec(select(Commitment).where(Commitment.id == cid)).one()
+        assert c.status == "pending"
+        assert c.matched_transaction_id is None
+
+
+def test_match_failure_never_breaks_transaction_creation(client, monkeypatch):
+    acc_id, cid = _pending_commitment_on_checking()
+    import routers.transactions as tx_router
+
+    def boom(*_a, **_k):
+        raise RuntimeError("match exploded")
+    monkeypatch.setattr(tx_router, "try_match_commitments", boom)
+    r = client.post("/api/transactions", json={"account_id": acc_id, "amount": "-1100.00", "date": "2026-12-30",
+                                               "description": "Psicóloga", "category": "Healthcare"})
+    assert r.status_code == 200, r.text
+    with Session(database.engine) as s:
+        assert s.exec(select(Transaction).where(Transaction.id == r.json()["id"])).first() is not None
+        assert s.exec(select(Commitment).where(Commitment.id == cid)).one().status == "pending"

@@ -35,6 +35,10 @@ def upgrade() -> None:
         sa.Column('updated_at', sa.DateTime(), nullable=False),
     )
 
+    # Deny-by-default (rule from c4e8a1f7d2b6): RLS on, zero policies. Postgres-only.
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute('ALTER TABLE public.commitments ENABLE ROW LEVEL SECURITY')
+
 
 def downgrade() -> None:
     op.drop_table('commitments')
