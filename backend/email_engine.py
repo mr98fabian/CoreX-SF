@@ -63,7 +63,18 @@ FOOTER = {
            "You can turn these e-mails off in Settings → Notifications."),
 }
 
-# Brand: slate ink on white, amber accent (brand-design-system).
+# Visible text link under the button, for clients that block images or strip button styles.
+FALLBACK = {
+    "es": "Si el botón no funciona, abre este enlace:",
+    "en": "If the button doesn't work, open this link:",
+}
+
+# The production imagotipo (frontend/public/korex-imagotipo.png, 720×160). It is white on
+# transparent, so it sits on a dark brand band at the top of the card.
+LOGO_URL = "https://korexf.com/korex-imagotipo.png"
+LOGO_W, LOGO_H = 720, 160
+
+# Brand: slate ink on white, amber accent only on the button (brand-design-system).
 INK, INK2, LINE, AMBER, BG = "#0F172A", "#475569", "#E2E8F0", "#F59E0B", "#F8FAFC"
 
 
@@ -95,27 +106,33 @@ def _app_url(route: str) -> str:
 
 
 def render(kind: str, language: str, values: dict, route: str = "/dashboard") -> dict:
-    """{"subject", "html", "text"} for one notice. `values` are already formatted strings
-    (push_engine renders money and dates per language); user text is HTML-escaped."""
+    """{"subject", "html", "text"} for one notice, in the single brand template every kind uses:
+    logo band, heading, body, one CTA (+ a visible text link) and the legal footer. `values` are
+    already formatted strings (push_engine renders money and dates per language); user text is
+    HTML-escaped. The text part stands alone: subject and body in full, no images."""
     subject, heading, body, button = TEMPLATES[kind][language]
     subject, heading, body = subject.format(**values), heading.format(**values), body.format(**values)
     url = _app_url(route)
     legal, optout = FOOTER[language]
+    fallback = FALLBACK[language]
     esc = html.escape
+    font = "font-family:Arial,Helvetica,sans-serif;"
     page = f"""<!doctype html>
-<html lang="{language}"><body style="margin:0;padding:0;background:{BG};">
+<html lang="{language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:{BG};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{BG};padding:24px 12px;">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border:1px solid {LINE};border-radius:12px;">
-<tr><td style="padding:20px 28px;border-bottom:3px solid {AMBER};font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:{INK};">KoreX</td></tr>
-<tr><td style="padding:28px;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border:1px solid {LINE};border-radius:12px;border-collapse:separate;">
+<tr><td bgcolor="{INK}" style="background:{INK};padding:0;border-radius:12px 12px 0 0;line-height:0;font-size:0;"><img src="{LOGO_URL}" width="{LOGO_W}" height="{LOGO_H}" alt="KoreX" style="display:block;width:100%;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;{font}font-size:18px;font-weight:700;line-height:1.3;"></td></tr>
+<tr><td style="padding:28px;{font}">
 <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:{INK};">{esc(heading)}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:{INK2};">{esc(body)}</p>
 <a href="{esc(url)}" style="display:inline-block;background:{AMBER};color:{INK};text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:8px;">{esc(button)}</a>
+<p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:{INK2};">{esc(fallback)}<br><a href="{esc(url)}" style="color:{INK};text-decoration:underline;word-break:break-all;">{esc(url)}</a></p>
 </td></tr>
-<tr><td style="padding:16px 28px;border-top:1px solid {LINE};font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:{INK2};">{esc(legal)}<br>{esc(optout)}</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid {LINE};{font}font-size:12px;line-height:1.5;color:{INK2};">{esc(legal)}<br>{esc(optout)}</td></tr>
 </table></td></tr></table></body></html>"""
-    text = f"{heading}\n\n{body}\n\n{button}: {url}\n\n--\n{legal}\n{optout}\n"
+    text = f"{subject}\n\n{heading}\n\n{body}\n\n{button}: {url}\n\n--\n{legal}\n{optout}\n"
     return {"subject": subject, "html": page, "text": text}
 
 
