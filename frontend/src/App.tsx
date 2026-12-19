@@ -39,7 +39,6 @@ import ProtectedRoute from "@/features/auth/ProtectedRoute";
 import RecoveryGate from "@/features/auth/RecoveryGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { NotificationProvider } from "@/contexts/NotificationContext";
 
 import { Toaster } from "@/components/ui/toaster";
 import { Opening } from "@/components/kx/Opening";
@@ -61,70 +60,68 @@ function AppShell() {
     <ThemeProvider>
       <LanguageProvider>
         <AuthProvider>
-          <NotificationProvider>
-            <PlayPurchaseWatcher />
-            <PushSetup />
-            <Suspense fallback={<LoadingScreen />}>
-              <RecoveryGate>
-              <Routes>
-                {/* Landing page — web only, redirects native/auth users */}
-                <Route path="/" element={<LandingGate />} />
-                {/* Shareable pricing URL: the landing, scrolled to its plans (own OG/canonical, src/seo/pages.ts) */}
-                <Route path="/planes" element={<LandingGate signedInTo="/dashboard/settings/plans" />} />
+          <PlayPurchaseWatcher />
+          <PushSetup />
+          <Suspense fallback={<LoadingScreen />}>
+            <RecoveryGate>
+            <Routes>
+              {/* Landing page — web only, redirects native/auth users */}
+              <Route path="/" element={<LandingGate />} />
+              {/* Shareable pricing URL: the landing, scrolled to its plans (own OG/canonical, src/seo/pages.ts) */}
+              <Route path="/planes" element={<LandingGate signedInTo="/dashboard/settings/plans" />} />
 
-                {/* Public routes */}
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/terms" element={<TermsOfServicePage />} />
-                {/* Public debt calculator — funnel trust step (misión 37) */}
-                <Route path="/calculadora" element={<CalculadoraPage />} />
-                <Route path="/privacy" element={<PrivacyPolicyPage />} />
-                {/* Connect an assistant by link (remote MCP + OAuth) */}
-                <Route path="/conecta" element={<ConectaPage />} />
-                <Route path="/oauth/consent" element={<ConsentPage />} />
-                {/* How to delete the account (the URL declared in Play Console) */}
-                <Route path="/eliminar-cuenta" element={<DeleteAccountInfoPage />} />
+              {/* Public routes */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/terms" element={<TermsOfServicePage />} />
+              {/* Public debt calculator — funnel trust step (misión 37) */}
+              <Route path="/calculadora" element={<CalculadoraPage />} />
+              <Route path="/privacy" element={<PrivacyPolicyPage />} />
+              {/* Connect an assistant by link (remote MCP + OAuth) */}
+              <Route path="/conecta" element={<ConectaPage />} />
+              <Route path="/oauth/consent" element={<ConsentPage />} />
+              {/* How to delete the account (the URL declared in Play Console) */}
+              <Route path="/eliminar-cuenta" element={<DeleteAccountInfoPage />} />
 
-                {/* Protected dashboard routes */}
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <DashboardLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  <Route index element={<HomePage />} />
-                  <Route path="calendar" element={<CalendarPage />} />
-                  <Route path="panel" element={<Navigate to="/dashboard" replace />} />
-                  <Route path="action-plan" element={<AttackPage />} />
-                  <Route path="action-plan/full" element={<ActionPlanPage />} />
-                  <Route path="accounts" element={<AccountsStagePage />} />
-                  <Route path="accounts/manage" element={<AccountsPage />} />
-                  <Route path="subscriptions" element={<SubscriptionsPage />} />
-                  <Route path="activity" element={<ActivityPage />} />
-                  <Route path="analytics" element={<AnalyticsPage />} />
-                  <Route path="rankings" element={<RankingsPage />} />
-                  <Route path="judge" element={<JudgePage />} />
-                  <Route path="money-clock" element={<MoneyClockPage />} />
-                  <Route path="goals" element={<GoalsPage />} />
-                  <Route path="settings" element={<SettingsHome />} />
-                  <Route path="settings/plans" element={<PlansPage />} />
-                  <Route path="settings/cuenta" element={<MyAccountPage />} />
-                  <Route path="settings/ia" element={<IAGuidePage />} />
-                  <Route path="settings/advanced" element={<SettingsPage />} />
-                </Route>
+              {/* Protected dashboard routes */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <DashboardLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<HomePage />} />
+                <Route path="calendar" element={<CalendarPage />} />
+                <Route path="panel" element={<Navigate to="/dashboard" replace />} />
+                <Route path="action-plan" element={<AttackPage />} />
+                <Route path="action-plan/full" element={<ActionPlanPage />} />
+                <Route path="accounts" element={<AccountsStagePage />} />
+                <Route path="accounts/manage" element={<AccountsPage />} />
+                <Route path="subscriptions" element={<SubscriptionsPage />} />
+                <Route path="activity" element={<ActivityPage />} />
+                <Route path="analytics" element={<AnalyticsPage />} />
+                <Route path="rankings" element={<RankingsPage />} />
+                <Route path="judge" element={<JudgePage />} />
+                <Route path="money-clock" element={<MoneyClockPage />} />
+                <Route path="goals" element={<GoalsPage />} />
+                <Route path="settings" element={<SettingsHome />} />
+                <Route path="settings/plans" element={<PlansPage />} />
+                <Route path="settings/cuenta" element={<MyAccountPage />} />
+                <Route path="settings/ia" element={<IAGuidePage />} />
+                <Route path="settings/advanced" element={<SettingsPage />} />
+              </Route>
 
-                {/* 404 — Raccoon says hi 🦝 */}
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-              </RecoveryGate>
-            </Suspense>
-            <Toaster />
-            {/* Misión 18: the 1 s opening over the app, which is already mounted underneath */}
-            <Opening pathname={window.location.pathname} />
-            <ApkUpdateBanner />
-          </NotificationProvider>
+              {/* 404 — Raccoon says hi 🦝 */}
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+            </RecoveryGate>
+          </Suspense>
+          <Toaster />
+          {/* Misión 18: the 1 s opening over the app, which is already mounted underneath */}
+          <Opening pathname={window.location.pathname} />
+          <ApkUpdateBanner />
         </AuthProvider>
       </LanguageProvider>
     </ThemeProvider>

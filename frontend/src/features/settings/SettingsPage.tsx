@@ -32,6 +32,7 @@ import { useOnboarding } from "@/hooks/useOnboarding";
 import { ConnectAI } from "@/components/ConnectAI";
 import { PushToggleRow } from "@/components/PushToggleRow";
 import { EmailToggleRow } from "@/components/EmailToggleRow";
+import { NoticeFamiliesRow } from "@/components/NoticeFamiliesRow";
 import { isStoreBilling } from "@/lib/billing";
 import { storeButtonLabel, useStoreBilling } from "@/hooks/useStoreBilling";
 import { StoreActions } from "@/components/StoreActions";
@@ -140,18 +141,6 @@ export default function SettingsPage() {
     const [importFile, setImportFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Notification states
-    // Notification toggles — persisted in localStorage
-    const [notifPayment, setNotifPayment] = useState(() => localStorage.getItem('korex-notif-payment') !== 'false');
-    const [notifDaily, setNotifDaily] = useState(() => localStorage.getItem('korex-notif-daily') === 'true');
-    const [notifBank, setNotifBank] = useState(() => localStorage.getItem('korex-notif-bank') !== 'false');
-    const [notifMilestones, setNotifMilestones] = useState(() => localStorage.getItem('korex-notif-milestones') !== 'false');
-    const [notifWeekly, setNotifWeekly] = useState(() => localStorage.getItem('korex-notif-weekly') === 'true');
-
-    const toggleNotif = (key: string, setter: React.Dispatch<React.SetStateAction<boolean>>) => (val: boolean) => {
-        setter(val);
-        localStorage.setItem(`korex-notif-${key}`, String(val));
-    };
     const [promoCode, setPromoCode] = useState('');
     const [promoStatus, setPromoStatus] = useState<'idle' | 'success' | 'error' | 'loading'>('idle');
     const [promoMessage, setPromoMessage] = useState('');
@@ -518,45 +507,17 @@ export default function SettingsPage() {
         </div>
     );
 
-    const renderNotifications = () => {
-        const items = [
-            { key: "payment", uiKey: "paymentDue", state: notifPayment, setter: toggleNotif('payment', setNotifPayment), critical: false },
-            { key: "daily", uiKey: "dailySummary", state: notifDaily, setter: toggleNotif('daily', setNotifDaily), critical: false },
-            { key: "bank", uiKey: "bankDisconnect", state: notifBank, setter: toggleNotif('bank', setNotifBank), critical: true },
-            { key: "milestones", uiKey: "milestones", state: notifMilestones, setter: toggleNotif('milestones', setNotifMilestones), critical: false },
-            { key: "weekly", uiKey: "weeklyReport", state: notifWeekly, setter: toggleNotif('weekly', setNotifWeekly), critical: false },
-        ];
-
-        return (
-            <div className="space-y-6">
-                <SectionHeader title={t("settings.notifications.title")} subtitle={t("settings.notifications.subtitle")} icon={<Bell className="h-5 w-5 text-kx-amber" />} />
-                {/* Android app: the real push notices (system permission + preference) */}
-                <PushToggleRow />
-                {/* Web and app: the same notices by e-mail (backend/email_engine.py) */}
-                <EmailToggleRow />
-                <Card className="border-kx-line bg-kx-surface ">
-                    <CardContent className="pt-6 space-y-1">
-                        {items.map((item, i) => (
-                            <div key={item.key}>
-                                <div className="flex items-center justify-between py-3">
-                                    <div className="space-y-0.5">
-                                        <Label className={`text-sm ${item.critical ? "text-kx-debt " : "text-kx-ink "}`}>
-                                            {t(`settings.notifications.${item.uiKey}`)}
-                                        </Label>
-                                        <p className="text-xs text-kx-ink3">
-                                            {t(`settings.notifications.${item.uiKey}Desc`)}
-                                        </p>
-                                    </div>
-                                    <Switch checked={item.state} onCheckedChange={item.setter} />
-                                </div>
-                                {i < items.length - 1 && <Separator className="bg-kx-raised " />}
-                            </div>
-                        ))}
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    };
+    const renderNotifications = () => (
+        <div className="space-y-6">
+            <SectionHeader title={t("settings.notifications.title")} subtitle={t("settings.notifications.subtitle")} icon={<Bell className="h-5 w-5 text-kx-amber" />} />
+            {/* Android app: the real push notices (system permission + preference) */}
+            <PushToggleRow />
+            {/* Web and app: the same notices by e-mail (backend/email_engine.py) */}
+            <EmailToggleRow />
+            {/* What we tell you, per family (backend push_engine.FAMILY): plan and progreso */}
+            <NoticeFamiliesRow />
+        </div>
+    );
 
     const renderDataManagement = () => (
         <div className="space-y-6">
