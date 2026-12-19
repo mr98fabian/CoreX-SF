@@ -1,6 +1,7 @@
 """Push notices: device endpoints (session only) and the hourly engine's anti-spam rules —
-1 a day across kinds with priority corte > misión > celebración, dedup, quiet hours in the
-user's own time zone, dead tokens, the user's preference, and fail-closed without Firebase."""
+1 a day PER FAMILY (misión 2026-12-19-notif-familias: plan = corte > misión, progreso =
+día de paga > celebración), dedup, quiet hours in the user's own time zone, dead tokens, the
+user's preference, and fail-closed without Firebase. Families in depth: test_notif_families.py."""
 import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -161,8 +162,8 @@ async def test_cut_in_two_days_with_the_exact_copy(fcm):
     assert stats["sent"] == 1
     assert fcm.sent == [{"token": "tok-1", "title": "Corte en 2 días",
                          "body": "Tu tarjeta Visa Oro corta el 25 de noviembre con saldo $430.00. Paga antes del corte y reporta limpio.",
-                         "data": {"route": "/dashboard/accounts/manage", "account_id": acc}}]
-    assert [(l.kind, l.dedup_key, l.local_date) for l in logs()] == [("corte", f"{acc}:2026-11-25", DAY)]
+                         "data": {"route": "/dashboard/accounts/manage", "account_id": acc, "family": "plan"}}]
+    assert [(l.kind, l.family, l.dedup_key, l.local_date) for l in logs()] == [("corte", "plan", f"{acc}:2026-11-25", DAY)]
 
 
 @pytest.mark.anyio
@@ -182,7 +183,7 @@ async def test_mission_only_at_8_and_only_when_pending(fcm, monkeypatch):
     assert fcm.sent == []  # 09:00: the mission's hour passed
     await run(8, fcm=fcm)
     assert [(m["title"], m["body"], m["data"]) for m in fcm.sent] == [
-        ("Tu misión de hoy", "Paga $150.00 a Visa Oro. Es el movimiento de hoy.", {"route": "/dashboard"})]
+        ("Tu misión de hoy", "Paga $150.00 a Visa Oro. Es el movimiento de hoy.", {"route": "/dashboard", "family": "plan"})]
     fcm.sent.clear()
     mission(monkeypatch, tipo="faltante")
     await run(8, day=DAY + timedelta(days=1), fcm=fcm)
@@ -190,21 +191,23 @@ async def test_mission_only_at_8_and_only_when_pending(fcm, monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_one_push_a_day_and_priority_cut_over_mission_over_celebration(fcm, monkeypatch):
+async def test_one_push_a_day_per_family_and_priority_cut_over_mission(fcm, monkeypatch):
+    # Before the families (N3) this was 1 a day across kinds and the celebration waited a day; now
+    # corte + misión share the plan family (corte wins) and the celebration, progreso, goes the same day.
     device()
     card(closing=25)
     mission(monkeypatch)
     paid_off()
     await run(8, fcm=fcm)
-    assert [m["title"] for m in fcm.sent] == ["Corte en 2 días"]
+    assert [m["title"] for m in fcm.sent] == ["Corte en 2 días", "¡Deuda saldada! 🎉"]
+    assert fcm.sent[1]["body"] == "Tarjeta chica llegó a $0. Una deuda menos."
+    assert fcm.sent[1]["data"] == {"route": "/dashboard/action-plan", "family": "progreso"}
     for hour in range(9, 22):
         await run(hour, fcm=fcm)
-    assert len(fcm.sent) == 1  # the day's push is spent
+    assert len(fcm.sent) == 2  # each family's push is spent: the mission never goes out today
     fcm.sent.clear()
-    await run(10, day=DAY + timedelta(days=1), fcm=fcm)  # next day: the celebration, never the old mission
-    assert [m["title"] for m in fcm.sent] == ["¡Deuda saldada! 🎉"]
-    assert fcm.sent[0]["body"] == "Tarjeta chica llegó a $0. Una deuda menos."
-    assert fcm.sent[0]["data"] == {"route": "/dashboard/action-plan"}
+    await run(10, day=DAY + timedelta(days=1), fcm=fcm)  # next day: never the old mission, never the celebration again
+    assert fcm.sent == []
 
 
 @pytest.mark.anyio

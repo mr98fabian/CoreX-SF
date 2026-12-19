@@ -915,6 +915,18 @@ def debt_path(
     }
 
 
+def debt_paid_off_pct(payments, balances) -> Optional[Decimal]:
+    """Share of the debt already paid off, in percent (unrounded): the payments the user
+    registered to their debts ÷ (those payments + what the debts owe today). A balance below $0
+    counts as $0. None without a single positive payment: there is no real progress to show.
+    The payday notice (push_engine, dia_paga) shows it; it never invents a number."""
+    paid = sum((Decimal(str(p)) for p in payments if Decimal(str(p)) > 0), Decimal('0'))
+    if paid <= 0:
+        return None
+    owed = sum((max(Decimal(str(b)), Decimal('0')) for b in balances), Decimal('0'))
+    return paid / (paid + owed) * Decimal('100')
+
+
 def monthly_attack(surplus: Optional[Decimal], liquid_cash: Decimal, attack_percentage: Decimal) -> Decimal:
     """Monthly attack for simulations: the cashflow surplus when known, else the
     declared default (attack_percentage of liquid cash)."""
