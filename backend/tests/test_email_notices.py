@@ -406,3 +406,73 @@ def test_email_migration_one_head_up_and_down():
             mig.downgrade()
         assert set(sa.inspect(conn).get_table_names()) == {"user_settings"}
         assert {c["name"] for c in sa.inspect(conn).get_columns("user_settings")} == {"id", "user_id"}
+
+
+# ── 6. Brand template with the logo (misión 2026-12-19-notif-correos-logo) ───────────
+
+LOGO_URL = "https://korexf.com/korex-imagotipo.png"
+CASES = [
+    ("corte", {"name": "Visa Oro", "fecha": "25 de noviembre", "amount": "$430.00"}),
+    ("mision", {"amount": "$150.00", "account": "Visa Oro"}),
+    ("celebracion", {"name": "Tarjeta chica"}),
+]
+
+
+@pytest.mark.parametrize("kind,values", CASES)
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_logo_every_mail_opens_with_the_production_imagotipo(kind, values, lang):
+    page = email_engine.render(kind, lang, values, "/dashboard")["html"]
+    imgs = re.findall(r"<img\b[^>]*>", page)
+    assert len(imgs) == 1, imgs
+    img = imgs[0]
+    assert f'src="{LOGO_URL}"' in img and 'alt="KoreX"' in img
+    assert 'width="720"' in img and 'height="160"' in img
+    assert "max-width:100%" in img and "height:auto" in img
+    # The logo is the first element of the card: nothing visible comes before it.
+    body = page.split("<body", 1)[1]
+    assert body.index("<img") < body.index("<h1")
+    assert "#0F172A" in page and "#F8FAFC" in page and "#F59E0B" in page
+
+
+@pytest.mark.parametrize("kind,values", CASES)
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_logo_one_cta_with_a_visible_text_fallback_link(kind, values, lang):
+    mail = email_engine.render(kind, lang, values, "/dashboard")
+    button = email_engine.TEMPLATES[kind][lang][3]
+    url = "https://korexf.com/dashboard"
+    links = re.findall(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', mail["html"], re.S)
+    assert [h for h, _ in links] == [url, url], links  # the button + the plain fallback link, same target
+    assert links[0][1] == button and links[1][1] == url
+    assert mail["html"].count(button) == 1
+
+
+@pytest.mark.parametrize("kind,values", CASES)
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_plain_text_has_subject_and_full_body_without_images(kind, values, lang):
+    mail = email_engine.render(kind, lang, values, "/dashboard")
+    subject, heading, body, button = (p.format(**values) for p in email_engine.TEMPLATES[kind][lang])
+    text = mail["text"]
+    assert text.startswith(subject + "\n") and mail["subject"] == subject
+    for part in (heading, body, f"{button}: https://korexf.com/dashboard", *email_engine.FOOTER[lang]):
+        assert part in text, part
+    assert not re.search(r"<[a-z/!]|\.png|\.svg|imagotipo|\[(image|imagen)", text, re.I)
+
+
+@pytest.mark.anyio
+async def test_plain_text_travels_as_the_text_part_of_the_multipart_send(env):
+    resend(env)
+    import httpx
+    seen = {}
+
+    class C:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, headers, json):
+            seen.update(json)
+            return httpx.Response(200, json={"id": "re_x"})
+    env.setattr(httpx, "AsyncClient", C)
+    mail = email_engine.render("mision", "en", {"amount": "$150.00", "account": "Visa Oro"})
+    assert await email_engine.resend_send(ADDRESS, mail) == ("sent", "re_x")
+    assert seen["html"] == mail["html"] and seen["text"] == mail["text"] and seen["subject"] == mail["subject"]
+    assert seen["text"].startswith("Today's mission: $150.00 to Visa Oro")
