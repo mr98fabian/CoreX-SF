@@ -8,4 +8,12 @@
     <string name="push_channel_id" translatable="false">korex_avisos</string>
     <string name="push_channel_name">Avisos de KoreX</string>
     <string name="push_channel_description">Cortes de tarjeta, tu misión del día y deudas saldadas.</string>
+    <!-- One channel per notice family (backend push_engine.ANDROID_CHANNELS). korex_avisos above stays as
+         the manifest default: pushes from a backend that names a channel this install lacks land there. -->
+    <string name="push_channel_plan_id" translatable="false">korex_plan</string>
+    <string name="push_channel_plan_name">Tu plan</string>
+    <string name="push_channel_plan_description">Cortes de tarjeta y tu misión del día.</string>
+    <string name="push_channel_progreso_id" translatable="false">korex_progreso</string>
+    <string name="push_channel_progreso_name">Tu progreso</string>
+    <string name="push_channel_progreso_description">Deudas saldadas y tu avance en el día de paga.</string>
 </resources>

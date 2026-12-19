@@ -121,6 +121,10 @@ class UserSettings(SQLModel, table=True):
     push_enabled: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, server_default=sa_true()))
     # Notice e-mails (email_engine.py): the channel for whoever push doesn't reach. On by default.
     email_enabled: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, server_default=sa_true()))
+    # Notice families (push_engine.FAMILY), on top of the channel switches: plan = corte + mision,
+    # progreso = celebracion + dia_paga. On by default; off = nothing of that family on any channel.
+    notify_plan: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, server_default=sa_true()))
+    notify_progreso: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, server_default=sa_true()))
     # The app's language and time zone, synced by the app (PUT /api/push/email): e-mail copy and quiet hours
     language: str = Field(default="es", sa_column=Column(String(8), nullable=False, server_default="es"))
     timezone: Optional[str] = Field(default=None, sa_column=Column(String(64), nullable=True))
@@ -143,13 +147,14 @@ class PushDevice(SQLModel, table=True):
 
 
 class PushLog(SQLModel, table=True):
-    """Every push notice sent: the dedup (user, kind, key) and the 1-a-day cap (local_date)."""
+    """Every push notice sent: the dedup (user, kind, key) and the 1-a-day cap per family (local_date)."""
     __tablename__ = "push_log"
     __table_args__ = (UniqueConstraint("user_id", "kind", "dedup_key", name="uq_push_log_user_kind_key"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: Optional[str] = Field(default=None, sa_column=Column(PG_UUID(as_uuid=False), index=True, nullable=False))
-    kind: str = Field(max_length=16)          # mision | corte | celebracion
-    dedup_key: str = Field(max_length=64)     # mission: the day; cut: account:cut date; celebration: account
+    kind: str = Field(max_length=16)          # mision | corte | celebracion | dia_paga
+    family: Optional[str] = Field(default=None, max_length=16)  # plan | progreso: the 1-a-day cap is per family
+    dedup_key: str = Field(max_length=64)     # mission/payday: the day; cut: account:cut date; celebration: account
     local_date: date                          # the user's own day when it was sent
     sent_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -160,7 +165,8 @@ class EmailLog(SQLModel, table=True):
     __tablename__ = "email_log"
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: Optional[str] = Field(default=None, sa_column=Column(PG_UUID(as_uuid=False), index=True, nullable=False))
-    kind: str = Field(max_length=16)          # mision | corte | celebracion
+    kind: str = Field(max_length=16)          # mision | corte | celebracion | dia_paga
+    family: Optional[str] = Field(default=None, max_length=16)  # plan | progreso, as push_log
     dedup_key: str = Field(max_length=64)     # same keys as push_log
     language: str = Field(default="es", max_length=8)
     status: str = Field(max_length=16)

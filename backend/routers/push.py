@@ -1,9 +1,11 @@
 """
-Push notices — the phone registers its FCM token, the user turns notices on or off.
+Push notices — the phone registers its FCM token, the user turns notices on or off (per channel
+and per family: plan / progreso).
 Session only (get_current_user_id rejects API tokens with 403): an AI connection can't
 register devices or change the preference. What gets sent and when lives in push_engine.py.
 """
 from datetime import datetime
+from typing import Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -88,6 +90,37 @@ def set_preferences(body: PreferenceIn, user_id: str = Depends(get_current_user_
         s.add(row)
         s.commit()
         return {"enabled": row.push_enabled}
+
+
+# ── Notice families (push_engine.FAMILY): what we tell you, on top of the channel switches ──
+
+class FamiliesIn(BaseModel):
+    plan: Optional[bool] = None        # corte + mision; omitted = unchanged
+    progreso: Optional[bool] = None    # celebracion + dia_paga; omitted = unchanged
+
+
+def _families(row: Optional[UserSettings]) -> dict:
+    return {"plan": True if row is None else bool(row.notify_plan),
+            "progreso": True if row is None else bool(row.notify_progreso)}
+
+
+@router.get("/families")
+def get_family_preferences(user_id: str = Depends(get_current_user_id)):
+    with request_session() as s:
+        return _families(s.exec(select(UserSettings).where(UserSettings.user_id == user_id)).first())
+
+
+@router.put("/families")
+def set_family_preferences(body: FamiliesIn, user_id: str = Depends(get_current_user_id)):
+    with request_session() as s:
+        row = get_or_create_for_user(s, UserSettings, user_id)
+        if body.plan is not None:
+            row.notify_plan = body.plan
+        if body.progreso is not None:
+            row.notify_progreso = body.progreso
+        s.add(row)
+        s.commit()
+        return _families(row)
 
 
 # ── Notice e-mails (email_engine.py): the preference and the profile the engine writes in ──

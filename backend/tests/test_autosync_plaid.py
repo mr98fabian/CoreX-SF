@@ -543,7 +543,9 @@ def test_autosync_migration_single_head_rls_up_and_down():
     from alembic.operations import Operations
     from alembic.script import ScriptDirectory
     backend = Path(__file__).resolve().parents[1]
-    assert ScriptDirectory.from_config(Config(str(backend / "alembic.ini"))).get_heads() == ["d6f2a8c4e1b9"]
+    script = ScriptDirectory.from_config(Config(str(backend / "alembic.ini")))
+    assert len(script.get_heads()) == 1  # one chain; later migrations (b3e7a9d2c5f1, families) move the head on
+    assert "d6f2a8c4e1b9" in {r.revision for r in script.walk_revisions()}
     path = next((backend / "alembic" / "versions").glob("d6f2a8c4e1b9_*.py"))
     spec = importlib.util.spec_from_file_location("mig_autosync", path)
     mig = importlib.util.module_from_spec(spec)

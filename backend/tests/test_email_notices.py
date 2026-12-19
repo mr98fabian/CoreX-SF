@@ -250,17 +250,19 @@ async def test_dedup_a_failed_push_falls_back_to_email_and_push_does_not_repeat_
 
 
 @pytest.mark.anyio
-async def test_cap_one_notice_a_day_summing_channels(env):
+async def test_cap_one_notice_a_day_per_family_summing_channels(env):
+    # N3 (notif-familias): the cap is per family. The e-mailed corte spends plan for the day; a
+    # second card's corte (plan) waits, the celebration (progreso) still reaches the phone.
     firebase(env); resend(env)
     settings(); card()
     mail = Mailer()
     await run(9, mail)  # e-mail (no phone yet): corte
-    device(); paid_off()
+    device(); card(name="Amex"); paid_off()
     fcm = FCM()
-    await run(11, mail, fcm)  # a celebration is pending, but the day's notice is spent
-    assert fcm.sent == [] and len(mail.sent) == 1
-    await run(9, mail, fcm, day=date(2026, 11, 24))  # next day: the phone gets the celebration
-    assert fcm.sent == ["¡Deuda saldada! 🎉"]
+    await run(11, mail, fcm)
+    assert fcm.sent == ["¡Deuda saldada! 🎉"] and len(mail.sent) == 1
+    await run(12, mail, fcm)
+    assert fcm.sent == ["¡Deuda saldada! 🎉"] and len(mail.sent) == 1  # both families spent
 
 
 @pytest.mark.anyio
