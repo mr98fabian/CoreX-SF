@@ -256,6 +256,82 @@ def test_b6_deleted_account_jwt_dies_after_a_restart(keys, monkeypatch):
     auth.DELETED_USERS.clear()
 
 
+# ── B6 fail-closed 2026-12-19: Supabase down must not let a pre-restart JWT through ──────────
+
+def _b6_outage_setup(monkeypatch, answers):
+    """Restarted 10 min ago, admin API configured; auth_user_exists answers from `answers`."""
+    import supabase_admin
+    asked = []
+
+    async def exists(uid):
+        asked.append(uid)
+        return answers[0]
+
+    monkeypatch.setenv("SUPABASE_URL", "https://supa.test")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
+    monkeypatch.setattr(supabase_admin, "auth_user_exists", exists, raising=False)
+    monkeypatch.setattr(auth, "PROCESS_STARTED_AT", time.time() - 600, raising=False)
+    monkeypatch.setattr(auth, "_boot_checked", {})
+    monkeypatch.setattr(auth, "_boot_failed", {})
+    auth.DELETED_USERS.clear()
+    return asked
+
+
+def _pre_restart_jwt(private, sub=USER):
+    iat = int(time.time()) - 900  # issued 15 min ago, before the restart
+    return jwt.encode({"sub": sub, "aud": "authenticated", "iat": iat, "exp": iat + 3600}, private,
+                      algorithm="ES256", headers={"kid": KID})
+
+
+def test_b6_supabase_down_rejects_but_does_not_mark_deleted(keys, monkeypatch):
+    """auth_user_exists → None (outage): a LIVE user's pre-restart JWT gets 401, and the uid is
+    not sentenced to DELETED_USERS (the error is not a verdict)."""
+    _b6_outage_setup(monkeypatch, [None])
+    with pytest.raises(HTTPException) as e:
+        run(_pre_restart_jwt(keys))
+    assert e.value.status_code == 401
+    assert USER not in auth.DELETED_USERS
+    assert USER not in auth._boot_checked  # the admit-without-asking cache stays closed
+
+
+def test_b6_outage_heals_once_the_failure_ttl_expires(keys, monkeypatch):
+    """After the failure's TTL, Supabase answers alive → the same JWT enters and is cached."""
+    answers = [None]
+    asked = _b6_outage_setup(monkeypatch, answers)
+    token = _pre_restart_jwt(keys)
+    with pytest.raises(HTTPException):
+        run(token)
+    answers[0] = True  # Supabase is back
+    auth._boot_failed[USER] = time.time() - 1  # the failure's TTL has passed
+    assert run(token) == USER
+    assert run(token) == USER  # cached: not asked again
+    assert asked == [USER, USER]
+    assert USER not in auth._boot_failed and USER not in auth.DELETED_USERS
+    auth.DELETED_USERS.clear()
+
+
+def test_b6_outage_does_not_hammer_supabase(keys, monkeypatch):
+    """Several requests inside the failure window → one admin call, every request rejected."""
+    asked = _b6_outage_setup(monkeypatch, [None])
+    token = _pre_restart_jwt(keys)
+    for _ in range(5):
+        with pytest.raises(HTTPException) as e:
+            run(token)
+        assert e.value.status_code == 401
+    assert asked == [USER]
+    assert USER not in auth.DELETED_USERS
+
+
+def test_b6_not_configured_is_the_only_fail_open(keys, monkeypatch):
+    """No service-role key: nothing to ask, the pre-restart JWT is admitted (deliberate)."""
+    import supabase_admin
+    asked = _b6_outage_setup(monkeypatch, [None])
+    monkeypatch.setattr(supabase_admin, "configured", lambda: False)
+    assert run(_pre_restart_jwt(keys)) == USER
+    assert asked == []
+
+
 def test_b7_garbage_token_is_negatively_cached(keys, monkeypatch):
     """The same junk token 5 times in a row → at most 1 outgoing call to Supabase."""
     calls = []

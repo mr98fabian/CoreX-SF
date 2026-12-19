@@ -6,7 +6,7 @@ Misión 2026-12-17-autosync-plaid. Like every public table, the two new ones get
 zero policies (the backend connects as postgres; the frontend never reads them directly).
 
 Revision ID: d6f2a8c4e1b9
-Revises: a7d4e2c9f1b3
+Revises: a2d5f8c3b917
 Create Date: 2026-12-17
 
 """

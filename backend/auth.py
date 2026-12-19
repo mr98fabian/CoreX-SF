@@ -21,7 +21,10 @@ Hardening (security lows B1, B6, B7 — 2026-12-17):
   B1  every JWKS fetch attempt, failed or not, starts the 60 s throttle, and the fetch runs in a
       worker thread (asyncio.to_thread), never on the event loop.
   B6  deleted accounts survive a restart: a JWT issued before this process started is checked
-      once per user against Supabase (see _deleted_before_boot).
+      once per user against Supabase (see _deleted_before_boot). Fail-closed (2026-12-19): if
+      Supabase can't be asked, that request is rejected (401) and the failure is remembered for
+      60 s (no hammering) without marking the user deleted; after that it asks again and heals.
+      Only fail-open path left, on purpose: admin API not configured (no service-role key).
   B7  a token Supabase rejects is remembered as rejected for 60 s (by sha256, never the token).
 """
 import asyncio
@@ -57,7 +60,7 @@ JWKS_FORCE_MIN_S = 60  # at most one fetch ATTEMPT a minute, ok or failed (no fe
 REMOTE_CACHE_TTL_S = 60
 REMOTE_DENY_TTL_S = 60  # negative cache for tokens Supabase rejected (B7)
 REMOTE_CACHE_MAX = 10_000
-BOOT_CHECK_RETRY_S = 60  # Supabase unreachable for the B6 check: fail open, ask again in a minute
+BOOT_CHECK_RETRY_S = 60  # Supabase unreachable for the B6 check: reject (fail closed), ask again in a minute
 BOOT_SKEW_S = 60  # tolerance between Supabase's clock (iat) and ours
 HTTP_TIMEOUT = httpx.Timeout(5.0)
 
@@ -68,7 +71,8 @@ _jwks_lock = threading.Lock()
 _remote_cache: dict[str, tuple[str, float]] = {}  # token → (user_id, valid_until)
 _remote_denied: dict[str, float] = {}  # sha256(token) → denied_until (B7)
 PROCESS_STARTED_AT = time.time()
-_boot_checked: dict[str, float] = {}  # user_id → don't ask Supabase again until (B6)
+_boot_checked: dict[str, float] = {}  # user_id → alive per Supabase: admit without asking (B6)
+_boot_failed: dict[str, float] = {}  # user_id → couldn't ask Supabase: reject without asking until (B6)
 _http: Optional[httpx.AsyncClient] = None
 
 
@@ -229,8 +233,15 @@ async def _deleted_before_boot(uid: str, token: str) -> bool:
     deleted user and deletions after boot land in DELETED_USERS, so only a JWT issued before this
     process started (at most ~1 h of them after a deploy) can belong to an account deleted while
     nobody remembers it: for those, ask Supabase's admin API once per user. Alive → never asked
-    again in this process. Supabase unreachable or not configured → fail open (as before B6),
-    retry in a minute. No table, no migration."""
+    again in this process. Gone → DELETED_USERS, 401.
+    Supabase unreachable (None: network, timeout, 5xx) → FAIL CLOSED: this request is rejected
+    (401) but the user is NOT added to DELETED_USERS (an error is not a verdict). The failure is
+    remembered in _boot_failed — kept apart from _boot_checked, which admits without asking — for
+    BOOT_CHECK_RETRY_S, so an outage doesn't mean one admin call per request; once it expires we
+    ask again and an alive answer heals the user for good.
+    Admin API not configured (no service-role key) → admit without asking: the one deliberate
+    fail-open path left. It's a deployment setting, not an outage — there's nothing to ask, and
+    production has the key (account deletion needs it). No table, no migration."""
     try:
         iat = float(jwt.decode(token, options={"verify_signature": False}).get("iat") or 0)
     except (jwt.PyJWTError, TypeError, ValueError):
@@ -239,14 +250,22 @@ async def _deleted_before_boot(uid: str, token: str) -> bool:
     if iat >= PROCESS_STARTED_AT + BOOT_SKEW_S or _boot_checked.get(uid, 0.0) > now:
         return False
     if not supabase_admin.configured():
-        return False
+        return False  # deliberate fail-open: no admin API to ask (see docstring)
+    if _boot_failed.get(uid, 0.0) > now:
+        return True  # Supabase failed us moments ago: keep rejecting, don't ask again yet
     exists = await supabase_admin.auth_user_exists(uid)
+    if exists is None:
+        if len(_boot_failed) > REMOTE_CACHE_MAX:
+            _boot_failed.clear()
+        _boot_failed[uid] = now + BOOT_CHECK_RETRY_S
+        return True  # fail closed, but not a verdict: no DELETED_USERS
+    _boot_failed.pop(uid, None)
     if exists is False:
         DELETED_USERS.add(uid)
         return True
     if len(_boot_checked) > REMOTE_CACHE_MAX:
         _boot_checked.clear()
-    _boot_checked[uid] = float("inf") if exists else now + BOOT_CHECK_RETRY_S
+    _boot_checked[uid] = float("inf")
     return False
 
 
