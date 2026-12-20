@@ -19,19 +19,28 @@ public class MainActivity extends BridgeActivity {
         createPushChannel();
     }
 
-    /** "Avisos de KoreX", high importance (heads-up). Idempotent: re-creating only refreshes the
-     * name and description; the user's own choices for the channel are kept by Android. */
+    /** The push channels, high importance (heads-up): "Avisos de KoreX" (the original one and the
+     * manifest default, kept as the fallback) plus one per notice family, plan and progreso
+     * (backend push_engine.ANDROID_CHANNELS). Idempotent: re-creating only refreshes the name and
+     * description; the user's own choices for each channel are kept by Android. Before Android 8
+     * there are no channels: the system shows every push the same way and nothing is needed. */
     private void createPushChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel channel = new NotificationChannel(
-            getString(R.string.push_channel_id),
-            getString(R.string.push_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        );
-        channel.setDescription(getString(R.string.push_channel_description));
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        createChannel(manager, R.string.push_channel_id, R.string.push_channel_name, R.string.push_channel_description);
+        createChannel(manager, R.string.push_channel_plan_id, R.string.push_channel_plan_name,
+            R.string.push_channel_plan_description);
+        createChannel(manager, R.string.push_channel_progreso_id, R.string.push_channel_progreso_name,
+            R.string.push_channel_progreso_description);
+    }
+
+    private void createChannel(NotificationManager manager, int id, int name, int description) {
+        NotificationChannel channel = new NotificationChannel(getString(id), getString(name),
+            NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription(getString(description));
         channel.enableLights(true);
         channel.setLightColor(getColor(R.color.korex_amber));
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) manager.createNotificationChannel(channel);
+        manager.createNotificationChannel(channel);
     }
 }
