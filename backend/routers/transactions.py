@@ -38,6 +38,11 @@ def _create_tx_record(session, tx: TransactionCreate, user_id: str, manual: bool
     debt AND the non-debt account the money left from, by the SAME applied amount
     (capped at the debt balance). Everything is validated before any mutation, and
     both sides commit in one session: all or nothing. Without it, legacy behaviour."""
+    # Reject non-positive amounts for payments — a $0 payment creates a ghost record,
+    # a negative amount is semantically wrong (RR-05).
+    if Decimal(str(tx.amount)) <= 0 and (tx.category or "").lower() in ("payment", "debt payment"):
+        raise HTTPException(status_code=400, detail="El monto del pago debe ser mayor a cero.")
+
     account = session.exec(
         select(Account).where(Account.id == tx.account_id, Account.user_id == user_id)
     ).first()
