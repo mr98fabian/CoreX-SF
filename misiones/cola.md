@@ -43,7 +43,7 @@ aprueba merges.
 | 37 | Calculadora gratis de deudas en korexf.com (`/calculadora` pública) | en-auditoria | Rama `feat/calculadora-publica`; archivo `misiones/2026-12-08-calculadora-publica.md`; matemática verificada al centavo por Mijo (2026-12-08, script `misiones/2026-12-08-calculadora-verificacion.py`); lanzamiento tras merge del PR #42 (hecho, `33c195f`) |
 | 36 | 1.0.11: crash de login (Firebase no inicializado) + 3 detalles de pulido | en-auditoria | C7 PASA en 1.0.11; AAB `korex-1.0.11-vc12.aab` (SHA-256 `9b432ef6…d02d`); Rama `fix/crash-firebase-1-0-11`; archivo `misiones/2026-11-29-crash-firebase-1-0-11.md`; rollout 1.0.10 en prueba interna PAUSADO hasta esta build |
 | 38 | SEO de korexf.com: títulos, FAQ con datos estructurados y sitemap | en-auditoria | Rama `mision/seo-korexf` (solo local, sin push ni PR por orden de la misión); archivo `misiones/2026-12-22-seo-korexf.md` |
-| 39 | Indexación de korexf.com: Soft 404 de `/eliminar-cuenta` y 301 de www | en-curso | Rama `mision/fix-indexacion` (solo local, sin push ni PR por orden de la misión); archivo `misiones/2026-12-22-fix-indexacion.md` |
+| 39 | Indexación de korexf.com: Soft 404 de `/eliminar-cuenta` y 301 de www | en-auditoria | Rama `mision/fix-indexacion` (solo local, sin push ni PR por orden de la misión); archivo `misiones/2026-12-22-fix-indexacion.md`; pendiente de Fabian: dar de alta `www.korexf.com` en Vercel (`corex-web`) con 301, porque hoy responde 307 fuera del repo |
 
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
