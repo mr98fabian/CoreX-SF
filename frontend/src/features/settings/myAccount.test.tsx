@@ -22,6 +22,7 @@ vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => auth }));
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import MyAccountPage from './MyAccountPage';
 import DeleteAccountInfoPage from '@/features/account/DeleteAccountInfoPage';
+import { DELETE_ACCOUNT, deleteAccountHtml } from '@/seo/deleteAccount';
 import { returnToOr } from '@/lib/returnTo';
 import langSrc from '@/contexts/LanguageContext.tsx?raw';
 
@@ -180,6 +181,14 @@ describe('/eliminar-cuenta (public)', () => {
         expect(returnToOr('/dashboard')).toBe('/dashboard/settings/cuenta#eliminar');
     });
 
+    it('says exactly what the built HTML says before JavaScript runs', async () => {
+        await render('/eliminar-cuenta');
+        const built = document.createElement('div');
+        built.innerHTML = deleteAccountHtml();
+        const text = (el: Element) => [...el.querySelectorAll('h1, h2, p, li span, a, button')].map((e) => e.textContent);
+        expect(text(host!)).toEqual(text(built));
+    });
+
     it('with a session it goes straight to Mi Cuenta → danger zone', async () => {
         await render('/eliminar-cuenta');
         await click('delete-info-go');
@@ -189,11 +198,13 @@ describe('/eliminar-cuenta (public)', () => {
 });
 
 describe('copy', () => {
-    const lines = langSrc.split('\n').filter((l) => /^\s*"(account\.|deleteInfo\.)/.test(l));
+    const lines = langSrc.split('\n').filter((l) => /^\s*"account\./.test(l));
     it('every key in both languages, tú, no assistant brand, no guilt', () => {
-        expect(lines.length).toBeGreaterThanOrEqual(28);
+        expect(lines.length).toBeGreaterThanOrEqual(20);
         for (const l of lines) expect(l, l).toMatch(/es: "[^"]+", en: "[^"]+"/);
-        const text = lines.join('\n');
+        expect(DELETE_ACCOUNT.en.steps).toHaveLength(DELETE_ACCOUNT.es.steps.length);
+        expect(DELETE_ACCOUNT.en.sections.map((s) => s.paragraphs.length)).toEqual(DELETE_ACCOUNT.es.sections.map((s) => s.paragraphs.length));
+        const text = lines.join('\n') + JSON.stringify(DELETE_ACCOUNT);
         expect(text).not.toMatch(/\b(Cancelala|Volvé|Tocá|Escribí|Iniciá|tenés|podés)\b/);
         expect(text).not.toMatch(/claude|chatgpt|gemini|copilot|\bmuse\b/i);
         expect(text).not.toMatch(/seguro que te vas|te vamos a extrañar|are you sure you want to leave/i);

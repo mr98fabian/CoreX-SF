@@ -2,7 +2,7 @@
  * The single source for what crawlers and link previews see before JavaScript runs.
  *
  * KoreX is an SPA: WhatsApp, Facebook, LinkedIn and most crawlers read only the raw HTML, so the
- * head of every public route has to exist as a real file. At build time the `seo-pages` Vite plugin
+ * head of every public route has to exist as a real file (and, where `body` is set, its text too). At build time the `seo-pages` Vite plugin
  * (vite.config.ts) takes the built index.html and writes one HTML file per entry below
  * (title, description, canonical, Open Graph, robots), plus sitemap.xml, robots.txt and 404.html.
  * vercel.json rewrites each public path to its file; anything unknown gets the real 404.
@@ -11,6 +11,7 @@
  * Runs in Node (Vite config) and in Vitest: keep it free of browser and React imports.
  */
 import { ANNUAL_PRICE, TAX_QUALIFIER, TRIAL_DAYS } from '../lib/pricing';
+import { deleteAccountHtml } from './deleteAccount';
 import { faqStructuredData } from './faq';
 
 export const SITE = 'https://korexf.com';
@@ -37,6 +38,8 @@ export interface SeoPage {
     structuredData?: boolean;
     /** FAQPage JSON-LD. Only for pages that show FaqSection. */
     faq?: boolean;
+    /** Static HTML written inside #root. React replaces it on mount, so it must say the same as the page. */
+    body?: () => string;
 }
 
 const OG_DEFAULT = '/og/inicio.png';
@@ -127,12 +130,13 @@ export const SEO_PAGES: SeoPage[] = [
         path: '/eliminar-cuenta',
         file: 'eliminar-cuenta.html',
         title: 'Eliminar tu cuenta — KoreX',
-        description: 'Cómo pedir que KoreX borre tu cuenta y tus datos.',
-        en: { title: 'Delete your account — KoreX', description: 'How to ask KoreX to delete your account and your data.' },
+        description: 'Cómo eliminar tu cuenta de KoreX en tres pasos, qué datos se borran, qué pasa con tu suscripción y qué hacer si no puedes entrar.',
+        en: { title: 'Delete your account — KoreX', description: 'How to delete your KoreX account in three steps, what data is erased, what happens to your subscription and what to do if you can\'t sign in.' },
         image: OG_DEFAULT,
         imageAlt: 'KoreX',
         index: true,
         priority: 0.1,
+        body: deleteAccountHtml,
     },
 ];
 
@@ -160,6 +164,7 @@ export const NOT_FOUND: SeoPage = {
 
 export const SEO_START = '<!-- seo:start -->';
 export const SEO_END = '<!-- seo:end -->';
+const EMPTY_ROOT = '<div id="root"></div>';
 
 const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -255,6 +260,14 @@ export function applySeoHead(html: string, page: SeoPage): string {
     return html.slice(0, start) + renderSeoHead(page) + html.slice(end + SEO_END.length);
 }
 
+/** Fill #root with the page's static HTML, if it has one. Throws if index.html lost its empty #root. */
+export function applySeoBody(html: string, page: SeoPage): string {
+    if (!page.body) return html;
+    if (!html.includes(EMPTY_ROOT)) throw new Error('seo-pages: index.html lost its empty #root');
+    const body = page.body();
+    return html.replace(EMPTY_ROOT, () => `<div id="root">${body}</div>`);
+}
+
 export function renderSitemap(lastmod: string): string {
     const urls = SEO_PAGES.filter((p) => p.index && p.sitemap !== false).map(
         (p) =>
@@ -280,7 +293,7 @@ export function renderRobots(): string {
 /** Every file the build must emit: [file name, contents]. */
 export function buildSeoFiles(indexHtml: string, lastmod: string): Array<[string, string]> {
     return [
-        ...[...SEO_PAGES, APP_SHELL, NOT_FOUND].map((p): [string, string] => [p.file, applySeoHead(indexHtml, p)]),
+        ...[...SEO_PAGES, APP_SHELL, NOT_FOUND].map((p): [string, string] => [p.file, applySeoBody(applySeoHead(indexHtml, p), p)]),
         ['sitemap.xml', renderSitemap(lastmod)],
         ['robots.txt', renderRobots()],
     ];
