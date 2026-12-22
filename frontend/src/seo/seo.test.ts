@@ -14,6 +14,7 @@ const raw = (files: Record<string, string>) => Object.values(files)[0] ?? '';
 const indexHtml = raw(import.meta.glob<string>('../../index.html', { eager: true, query: '?raw', import: 'default' }));
 const vercel = JSON.parse(raw(import.meta.glob<string>('../../../vercel.json', { eager: true, query: '?raw', import: 'default' }))) as {
     rewrites: Array<{ source: string; destination: string }>;
+    redirects: Array<{ source: string; has?: Array<{ type: string; value: string }>; destination: string; statusCode?: number }>;
     headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
 };
 const appTsx = raw(import.meta.glob<string>('../App.tsx', { eager: true, query: '?raw', import: 'default' }));
@@ -98,6 +99,39 @@ describe('páginas públicas', () => {
         expect(files).toEqual(expect.arrayContaining([
             'index.html', 'calculadora.html', 'planes.html', 'login.html', 'app.html', '404.html', 'sitemap.xml', 'robots.txt',
         ]));
+    });
+});
+
+describe('contenido sin JavaScript (misión 39)', () => {
+    const files = Object.fromEntries(buildSeoFiles(indexHtml, '2026-12-22'));
+    const body = (file: string) => new DOMParser().parseFromString(files[file], 'text/html').getElementById('root')!;
+
+    it('/eliminar-cuenta trae su texto en el HTML; la 404 no lo comparte', () => {
+        const page = body('eliminar-cuenta.html');
+        expect(page.querySelectorAll('h1')).toHaveLength(1);
+        expect(page.querySelector('h1')!.textContent).toBe('Eliminar tu cuenta de KoreX');
+        expect(page.querySelectorAll('ol li')).toHaveLength(3);
+        expect(page.textContent!.split(/\s+/).length).toBeGreaterThan(150);
+        expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/login', '/privacy', '/']);
+        expect(body('404.html').innerHTML).toBe('');
+    });
+
+    it('si index.html pierde su #root vacío, el build falla en vez de publicar la página vacía', () => {
+        expect(() => buildSeoFiles(indexHtml.replace('<div id="root"></div>', '<div id="root"> </div>'), '2026-12-22')).toThrow(/#root/);
+    });
+});
+
+describe('un solo host: sin www (misión 39)', () => {
+    it('vercel.json redirige www con 301 a la misma ruta, y solo www', () => {
+        const rule = vercel.redirects.find((r) => r.has?.some((h) => h.type === 'host'))!;
+        expect(rule).toMatchObject({ source: '/:path*', destination: `${SITE}/:path*`, statusCode: 301 });
+        const host = new RegExp(`^${rule.has![0].value}$`);
+        expect(host.test('www.korexf.com')).toBe(true);
+        expect(host.test('korexf.com')).toBe(false); // would loop
+    });
+
+    it('ningún archivo del build apunta a www', () => {
+        for (const [file, content] of buildSeoFiles(indexHtml, '2026-12-22')) expect(content, file).not.toContain('www.korexf.com');
     });
 });
 

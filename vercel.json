@@ -38,6 +38,14 @@
             ]
         }
     ],
+    "redirects": [
+        {
+            "source": "/:path*",
+            "has": [{ "type": "host", "value": "www\\.korexf\\.com" }],
+            "destination": "https://korexf.com/:path*",
+            "statusCode": 301
+        }
+    ],
     "rewrites": [
         {
             "source": "/api/:path*",
