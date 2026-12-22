@@ -6,14 +6,14 @@
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/features/auth/AuthContext';
-import { usePageTitle } from '@/hooks/usePageTitle';
+import { usePageSeo } from '@/seo/usePageSeo';
 import { rememberReturnTo } from '@/lib/returnTo';
 
 export const DELETE_TARGET = '/dashboard/settings/cuenta#eliminar';
 
 export default function DeleteAccountInfoPage() {
-    const { t } = useLanguage();
-    usePageTitle(t('deleteInfo.title'));
+    const { t, language } = useLanguage();
+    usePageSeo('/eliminar-cuenta', language);
     const { user } = useAuth();
     const navigate = useNavigate();
 

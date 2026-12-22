@@ -10,7 +10,8 @@
  * Copy rules: Spanish first (the default language), no promised results, no ratings or reviews.
  * Runs in Node (Vite config) and in Vitest: keep it free of browser and React imports.
  */
-import { ANNUAL_PRICE } from '../lib/pricing';
+import { ANNUAL_PRICE, TAX_QUALIFIER, TRIAL_DAYS } from '../lib/pricing';
+import { faqStructuredData } from './faq';
 
 export const SITE = 'https://korexf.com';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.korexf.app';
@@ -25,11 +26,17 @@ export interface SeoPage {
     /** Absolute path of the 1200×630 Open Graph card (frontend/public/og/). */
     image: string;
     imageAlt: string;
+    /** Tab title and description when the visitor switches to English (usePageSeo). */
+    en?: { title: string; description: string };
     /** false → noindex, no canonical, kept out of the sitemap. */
     index: boolean;
+    /** false → indexable but not worth a search result of its own (login): kept out of the sitemap. */
+    sitemap?: boolean;
     priority?: number;
     /** Organization + SoftwareApplication JSON-LD (home only). */
     structuredData?: boolean;
+    /** FAQPage JSON-LD. Only for pages that show FaqSection. */
+    faq?: boolean;
 }
 
 const OG_DEFAULT = '/og/inicio.png';
@@ -38,31 +45,47 @@ export const SEO_PAGES: SeoPage[] = [
     {
         path: '/',
         file: 'index.html',
-        title: 'KoreX — Plan para salir de deudas, día a día',
+        title: 'KoreX — Plan para salir de deudas con velocity banking',
         description:
-            'KoreX ordena tus deudas en un calendario y te dice qué pagar hoy para salir antes, con la estrategia velocity banking. Calculadora gratis, sin registro. Las cifras son estimaciones.',
+            'Tu deuda, pintada en el tiempo: KoreX la ordena en un calendario y te dice qué pagar hoy para salir de deudas. Calculadora gratis, cifras estimadas.',
+        en: {
+            title: 'KoreX — A plan to get out of debt with velocity banking',
+            description:
+                'Your debt, painted on time: KoreX lays it out on a calendar and tells you what to pay today to get out of debt. Free calculator, estimated figures.',
+        },
         image: OG_DEFAULT,
         imageAlt: 'KoreX: tu deuda, pintada en el tiempo',
         index: true,
         priority: 1.0,
         structuredData: true,
+        faq: true,
     },
     {
         path: '/calculadora',
         file: 'calculadora.html',
-        title: 'Calculadora para salir de deudas — KoreX',
+        title: 'Calculadora para salir de deudas: velocity banking en español | KoreX',
         description:
-            'Mete tus deudas y cuánto puedes pagar al mes: en menos de un minuto ves tu fecha estimada libre de deudas y cuánto ahorrarías frente a pagar solo mínimos. Gratis, sin registro.',
+            'Escribe tus deudas y cuánto puedes pagar al mes. Ves tu fecha estimada libre de deudas y el interés frente a pagar solo mínimos. Gratis, sin registro.',
+        en: {
+            title: 'Debt payoff calculator — KoreX',
+            description:
+                'Enter your debts and what you can pay per month. See your estimated debt-free date and the interest vs paying only minimums. Free, no signup.',
+        },
         image: '/og/calculadora.png',
         imageAlt: 'Calculadora gratis de KoreX para salir de deudas',
         index: true,
         priority: 0.9,
+        faq: true,
     },
     {
         path: '/planes',
         file: 'planes.html',
-        title: 'Planes y precio — KoreX',
-        description: `Empieza gratis. El plan anual de KoreX cuesta $${ANNUAL_PRICE} USD al año (+ impuestos en la web) e incluye conectar tu IA. Cancela cuando quieras.`,
+        title: 'Planes y precio de KoreX, la app para salir de deudas',
+        description: `Empieza gratis. KoreX Anual cuesta $${ANNUAL_PRICE} USD al año ${TAX_QUALIFIER.es}, con ${TRIAL_DAYS} días de prueba, deudas ilimitadas y tu IA conectada. Cancela cuando quieras.`,
+        en: {
+            title: 'KoreX plans and pricing, the app to get out of debt',
+            description: `Start free. KoreX Annual costs $${ANNUAL_PRICE} USD a year ${TAX_QUALIFIER.en}, with a ${TRIAL_DAYS}-day trial, unlimited debts and your AI connected. Cancel anytime.`,
+        },
         image: '/og/planes.png',
         imageAlt: `Planes de KoreX: gratis o $${ANNUAL_PRICE} al año`,
         index: true,
@@ -76,13 +99,14 @@ export const SEO_PAGES: SeoPage[] = [
         image: '/og/login.png',
         imageAlt: 'Entra a KoreX',
         index: true,
-        priority: 0.4,
+        sitemap: false,
     },
     {
         path: '/terms',
         file: 'terms.html',
         title: 'Términos de servicio — KoreX',
-        description: 'Términos de servicio de KoreX.',
+        description: 'Las reglas de uso de KoreX: qué hace la herramienta, cómo funcionan la prueba, el pago y la cancelación, y por qué sus cifras son estimaciones.',
+        en: { title: 'Terms of Service — KoreX', description: 'The rules for using KoreX: what the tool does, how the trial, payment and cancellation work, and why its figures are estimates.' },
         image: OG_DEFAULT,
         imageAlt: 'KoreX',
         index: true,
@@ -92,7 +116,8 @@ export const SEO_PAGES: SeoPage[] = [
         path: '/privacy',
         file: 'privacy.html',
         title: 'Política de privacidad — KoreX',
-        description: 'Cómo KoreX trata y protege tus datos.',
+        description: 'Qué datos guarda KoreX, para qué los usa, cómo los protege y cómo puedes pedir que se borren.',
+        en: { title: 'Privacy Policy — KoreX', description: 'What data KoreX keeps, what it is used for, how it is protected and how to ask for its deletion.' },
         image: OG_DEFAULT,
         imageAlt: 'KoreX',
         index: true,
@@ -103,6 +128,7 @@ export const SEO_PAGES: SeoPage[] = [
         file: 'eliminar-cuenta.html',
         title: 'Eliminar tu cuenta — KoreX',
         description: 'Cómo pedir que KoreX borre tu cuenta y tus datos.',
+        en: { title: 'Delete your account — KoreX', description: 'How to ask KoreX to delete your account and your data.' },
         image: OG_DEFAULT,
         imageAlt: 'KoreX',
         index: true,
@@ -162,7 +188,21 @@ export function structuredData(): object[] {
             description: SEO_PAGES[0].description,
             offers: [
                 { '@type': 'Offer', name: 'Gratis', price: '0', priceCurrency: 'USD' },
-                { '@type': 'Offer', name: 'KoreX Anual', price: ANNUAL_PRICE.toFixed(2), priceCurrency: 'USD' },
+                {
+                    '@type': 'Offer',
+                    name: 'KoreX Anual',
+                    description: `${TRIAL_DAYS} días de prueba, luego $${ANNUAL_PRICE} USD al año ${TAX_QUALIFIER.es}.`,
+                    price: ANNUAL_PRICE.toFixed(2),
+                    priceCurrency: 'USD',
+                    url: `${SITE}/planes`,
+                    priceSpecification: {
+                        '@type': 'UnitPriceSpecification',
+                        price: ANNUAL_PRICE.toFixed(2),
+                        priceCurrency: 'USD',
+                        valueAddedTaxIncluded: false,
+                        referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'ANN' },
+                    },
+                },
             ],
         },
     ];
@@ -197,9 +237,10 @@ export function renderSeoHead(page: SeoPage): string {
         `<meta name="twitter:image" content="${image}" />`,
     );
     if (page.index) lines.push(`<meta property="og:url" content="${url}" />`);
-    if (page.structuredData) {
+    const jsonLd = [...(page.structuredData ? structuredData() : []), ...(page.faq ? [faqStructuredData()] : [])];
+    if (jsonLd.length) {
         // Data block, not executable: the CSP script hash for the SW registration is unaffected.
-        const json = JSON.stringify(structuredData()).replace(/</g, '\\u003c');
+        const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         lines.push(`<script type="application/ld+json">${json}</script>`);
     }
     lines.push(SEO_END);
@@ -215,7 +256,7 @@ export function applySeoHead(html: string, page: SeoPage): string {
 }
 
 export function renderSitemap(lastmod: string): string {
-    const urls = SEO_PAGES.filter((p) => p.index).map(
+    const urls = SEO_PAGES.filter((p) => p.index && p.sitemap !== false).map(
         (p) =>
             `  <url>\n    <loc>${absoluteUrl(p.path)}</loc>\n    <lastmod>${lastmod}</lastmod>\n` +
             `    <priority>${(p.priority ?? 0.5).toFixed(1)}</priority>\n  </url>`,

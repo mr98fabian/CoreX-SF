@@ -7,6 +7,8 @@ import {
     APP_SHELL, NOT_FOUND, SEO_END, SEO_PAGES, SEO_START, SITE,
     applySeoHead, buildSeoFiles, renderRobots, renderSeoHead, renderSitemap, structuredData,
 } from './pages';
+import { FAQ, FREE_DEBT_LIMIT } from './faq';
+import { PLAN_LIMITS } from '../lib/planLimits';
 
 const raw = (files: Record<string, string>) => Object.values(files)[0] ?? '';
 const indexHtml = raw(import.meta.glob<string>('../../index.html', { eager: true, query: '?raw', import: 'default' }));
@@ -48,6 +50,17 @@ describe('páginas públicas', () => {
         }
     });
 
+    it('los títulos llevan las búsquedas reales y ninguno promete resultados (misión 38)', () => {
+        const byPath = Object.fromEntries(SEO_PAGES.map((p) => [p.path, p]));
+        expect(byPath['/'].title).toMatch(/KoreX.*salir de deudas.*velocity banking/);
+        expect(byPath['/calculadora'].title).toMatch(/Calculadora para salir de deudas.*velocity banking en español.*KoreX/);
+        expect(byPath['/planes'].description).toContain('$100 USD al año + impuestos, con 7 días de prueba');
+        for (const p of SEO_PAGES) {
+            expect(p.description.length, p.path).toBeLessThanOrEqual(160);
+            expect(p.title + p.description).not.toMatch(/garantiz|asegurad|ahorrar[áa]s/i);
+        }
+    });
+
     it('inicio, calculadora, planes y login tienen su propia tarjeta OG, y todas existen', () => {
         const byPath = Object.fromEntries(SEO_PAGES.map((p) => [p.path, p.image]));
         const cards = ['/', '/calculadora', '/planes', '/login'].map((p) => byPath[p]);
@@ -75,7 +88,7 @@ describe('páginas públicas', () => {
     it('applySeoHead sustituye el bloque una sola vez y conserva el resto', () => {
         const html = applySeoHead(indexHtml, SEO_PAGES[1]);
         expect(html.match(/<title>/g)).toHaveLength(1);
-        expect(html).toContain('<title>Calculadora para salir de deudas — KoreX</title>');
+        expect(html).toContain(`<title>${SEO_PAGES[1].title}</title>`);
         expect(html).toContain('<div id="root"></div>');
         expect(() => applySeoHead('<html></html>', SEO_PAGES[0])).toThrow(/markers/);
     });
@@ -98,10 +111,40 @@ describe('datos estructurados', () => {
     });
 });
 
+describe('FAQ (misión 38)', () => {
+    const jsonLd = (path: string) => {
+        const head = renderSeoHead(SEO_PAGES.find((p) => p.path === path)!);
+        const m = head.match(/<script type="application\/ld\+json">(.*?)<\/script>/);
+        return m ? (JSON.parse(m[1]) as Array<Record<string, unknown>>) : [];
+    };
+
+    it.each(['/', '/calculadora'])('%s publica FAQPage con las mismas preguntas y respuestas de la sección', (path) => {
+        const faq = jsonLd(path).filter((d) => d['@type'] === 'FAQPage');
+        expect(faq).toHaveLength(1);
+        const items = faq[0].mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+        expect(items.map((i) => ({ q: i.name, a: i.acceptedAnswer.text }))).toEqual(FAQ.es);
+    });
+
+    it('la portada suma Organization y SoftwareApplication con la oferta real', () => {
+        expect(jsonLd('/').map((d) => d['@type'])).toEqual(['Organization', 'SoftwareApplication', 'FAQPage']);
+        const app = jsonLd('/')[1] as { offers: Array<{ price: string; description?: string }> };
+        expect(app.offers[1]).toMatchObject({ price: '100.00', description: '7 días de prueba, luego $100 USD al año + impuestos.' });
+    });
+
+    it('entre 4 y 6 preguntas, el mismo número en los dos idiomas, y el límite gratis real', () => {
+        expect(FAQ.es.length).toBeGreaterThanOrEqual(4);
+        expect(FAQ.es.length).toBeLessThanOrEqual(6);
+        expect(FAQ.en).toHaveLength(FAQ.es.length);
+        expect(FREE_DEBT_LIMIT).toBe(PLAN_LIMITS.starter);
+    });
+});
+
 describe('sitemap y robots', () => {
     it('el sitemap lista solo las rutas indexables', () => {
         const xml = renderSitemap('2026-12-12');
-        for (const p of SEO_PAGES) expect(xml).toContain(`<loc>${p.path === '/' ? `${SITE}/` : SITE + p.path}</loc>`);
+        for (const p of SEO_PAGES.filter((p) => p.path !== '/login')) expect(xml).toContain(`<loc>${p.path === '/' ? `${SITE}/` : SITE + p.path}</loc>`);
+        expect(xml).not.toContain('/login');
+        expect(xml.match(/<loc>/g)).toHaveLength(6);
         expect(xml).not.toContain('/dashboard');
         expect(xml).not.toContain('/404');
     });
