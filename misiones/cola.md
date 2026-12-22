@@ -42,7 +42,7 @@ aprueba merges.
 | 35 | H-13: `GOOGLE_RTDN_SERVICE_ACCOUNT` en Railway + verificación H-07/H-08 | en-auditoria | Rama `chore/h13-rtdn-railway`; archivo `misiones/2026-11-29-h13-rtdn.md`; H-13 aplicado: `GOOGLE_RTDN_SERVICE_ACCOUNT` = `play-rtdn@corex-financial.iam.gserviceaccount.com` (email dado por Fabian, 2026-11-29), deploy SUCCESS y /health 200; pendiente de Fabian: contrastar el email con la suscripción; H-07 verificado DESACTIVADO (advisor Supabase); H-08 sin API, ruta de panel en el archivo |
 | 37 | Calculadora gratis de deudas en korexf.com (`/calculadora` pública) | en-auditoria | Rama `feat/calculadora-publica`; archivo `misiones/2026-12-08-calculadora-publica.md`; matemática verificada al centavo por Mijo (2026-12-08, script `misiones/2026-12-08-calculadora-verificacion.py`); lanzamiento tras merge del PR #42 (hecho, `33c195f`) |
 | 36 | 1.0.11: crash de login (Firebase no inicializado) + 3 detalles de pulido | en-auditoria | C7 PASA en 1.0.11; AAB `korex-1.0.11-vc12.aab` (SHA-256 `9b432ef6…d02d`); Rama `fix/crash-firebase-1-0-11`; archivo `misiones/2026-11-29-crash-firebase-1-0-11.md`; rollout 1.0.10 en prueba interna PAUSADO hasta esta build |
-| 38 | SEO de korexf.com: títulos, FAQ con datos estructurados y sitemap | en-curso | Rama `mision/seo-korexf` (solo local, sin push ni PR por orden de la misión); archivo `misiones/2026-12-22-seo-korexf.md` |
+| 38 | SEO de korexf.com: títulos, FAQ con datos estructurados y sitemap | en-auditoria | Rama `mision/seo-korexf` (solo local, sin push ni PR por orden de la misión); archivo `misiones/2026-12-22-seo-korexf.md` |
 
 ## Fase 2 — Equipo de agentes QA (SOLO con la app al 100%)
 Probador (Playwright, flujos reales tras cada deploy + smoke test diario), Revisor UX
