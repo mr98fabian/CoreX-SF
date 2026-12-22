@@ -11,9 +11,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, ListChecks, Wallet } from 'lucide-react';
 import { MoneyAmount } from '@/components/MoneyAmount';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { usePageTitle } from '@/hooks/usePageTitle';
+import { usePageSeo } from '@/seo/usePageSeo';
 import { buildMonths } from '@/lib/calendarSeries';
 import { DebtCalendar } from '@/components/kx/DebtCalendar';
+import { FaqSection } from '@/components/kx/FaqSection';
 import { PlanCards } from '@/components/kx/PlanCards';
 import { ANNUAL_PRICE, TRIAL_DAYS, taxNote } from '@/lib/pricing';
 import { AmberRule, Section } from '@/components/kx';
@@ -42,11 +43,11 @@ const STATUS = {
 export default function KxLanding() {
     const { language, setLanguage } = useLanguage();
     const es = language === 'es';
-    usePageTitle(es ? 'Tu deuda, pintada en el tiempo' : 'Your debt, painted on time');
     const navigate = useNavigate();
     const [calcOpen, setCalcOpen] = useState(false);
     // /planes is the landing opened at its plans section (shareable pricing URL)
     const { pathname } = useLocation();
+    usePageSeo(pathname === '/planes' ? '/planes' : '/', language);
     useEffect(() => {
         if (pathname === '/planes') document.getElementById('planes')?.scrollIntoView();
     }, [pathname]);
@@ -211,6 +212,8 @@ export default function KxLanding() {
                     <PlanCards onChoose={() => navigate('/login')} ctaLabel={(p) => (es ? `Empezar con ${p.name}` : `Start with ${p.name}`)} />
                 </div>
             </section>
+
+            <FaqSection split className="mx-auto max-w-6xl px-5 pb-16" />
 
             {/* Founder story */}
             <section className="mx-auto max-w-3xl px-5 pb-20">

@@ -9,8 +9,9 @@ import { Link } from 'react-router-dom';
 import { Plus, Share2, Trash2 } from 'lucide-react';
 import { MoneyAmount } from '@/components/MoneyAmount';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { usePageTitle } from '@/hooks/usePageTitle';
+import { usePageSeo } from '@/seo/usePageSeo';
 import { AmberRule } from '@/components/kx';
+import { FaqSection } from '@/components/kx/FaqSection';
 import { ANNUAL_PRICE, TRIAL_DAYS } from '@/lib/pricing';
 import { API_BASE } from '@/lib/api';
 import { simulate, type SimulationOk, type SimulationResult } from './engine';
@@ -45,30 +46,6 @@ function addMonths(months: number, locale: string): string {
     return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 }
 
-/** Set the public-page meta tags (description + OG) while mounted. */
-function useCalculatorMeta(es: boolean) {
-    useEffect(() => {
-        const description = es
-            ? 'Mete tus deudas y cuánto puedes pagar al mes: en menos de un minuto ves tu fecha libre de deudas y cuánto ahorras frente a pagar solo mínimos. Gratis, sin registro.'
-            : 'Enter your debts and what you can pay per month: in under a minute you see your debt-free date and how much you save vs minimum payments. Free, no signup.';
-        const title = es ? 'Calculadora para salir de deudas' : 'Debt payoff calculator';
-        const prev: Array<[Element, string | null]> = [];
-        const set = (selector: string, attr: string, value: string) => {
-            const el = document.head.querySelector(selector);
-            if (!el) return;
-            prev.push([el, el.getAttribute(attr)]);
-            el.setAttribute(attr, value);
-        };
-        set('meta[name="description"]', 'content', description);
-        set('meta[property="og:title"]', 'content', `${title} — KoreX`);
-        set('meta[property="og:description"]', 'content', description);
-        set('meta[property="og:url"]', 'content', SHARE_URL);
-        set('meta[name="twitter:title"]', 'content', `${title} — KoreX`);
-        set('meta[name="twitter:description"]', 'content', description);
-        return () => prev.forEach(([el, old]) => old !== null && el.setAttribute('content', old));
-    }, [es]);
-}
-
 const inputCls =
     'w-full rounded-lg border border-kx-line bg-transparent px-3 py-2.5 text-[15px] text-kx-ink ' +
     'placeholder:text-kx-ink3 focus:border-kx-amber focus:outline-none';
@@ -76,8 +53,7 @@ const inputCls =
 export default function CalculadoraPage() {
     const { language, setLanguage } = useLanguage();
     const es = language === 'es';
-    usePageTitle(es ? 'Calculadora para salir de deudas' : 'Debt payoff calculator');
-    useCalculatorMeta(es);
+    usePageSeo('/calculadora', language);
     const locale = es ? 'es-ES' : 'en-US';
 
     const [rows, setRows] = useState<DebtRow[]>([emptyRow()]);
@@ -216,7 +192,9 @@ export default function CalculadoraPage() {
                     )}
                 </div>
 
-                <p className="mt-10 border-t border-kx-line pt-5 text-xs leading-relaxed text-kx-ink3" data-testid="calc-disclaimer">
+                <FaqSection className="mt-14" />
+
+                <p className="mt-10 text-xs leading-relaxed text-kx-ink3" data-testid="calc-disclaimer">
                     {es
                         ? 'Estimación educativa. No es asesoría financiera ni promesa de crédito. Tus fechas reales dependen de tus cortes y pagos.'
                         : 'Educational estimate. Not financial advice nor a promise of credit. Your real dates depend on your statement cycles and payments.'}

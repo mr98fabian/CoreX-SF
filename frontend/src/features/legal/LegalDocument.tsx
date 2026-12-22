@@ -1,10 +1,11 @@
 /** Layout shared by Privacy Policy and Terms of Service. Every visible word comes from `copy`. */
 import { Link } from 'react-router-dom';
-import { usePageTitle } from '@/hooks/usePageTitle';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { usePageSeo } from '@/seo/usePageSeo';
 import type { LegalCopy } from './privacyCopy';
 
-export function LegalDocument({ copy, otherDocPath }: { copy: LegalCopy; otherDocPath: string }) {
-    usePageTitle(copy.pageTitle);
+export function LegalDocument({ copy, path, otherDocPath }: { copy: LegalCopy; path: string; otherDocPath: string }) {
+    usePageSeo(path, useLanguage().language);
     const year = new Date().getFullYear();
     return (
         <div className="kx-scope min-h-screen text-kx-ink2">
