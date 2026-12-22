@@ -870,7 +870,7 @@ const translations: Record<string, Record<Language, string>> = {
     "notices.planSub": { es: "Cortes de tarjeta y tu misión del día.", en: "Card cuts and your mission of the day." },
     "notices.progreso": { es: "Tu progreso", en: "Your progress" },
     "notices.progresoSub": { es: "Deudas saldadas y, en tu día de paga, cuánto de tu deuda llevas eliminado.", en: "Paid-off debts and, on your payday, how much of your debt you've paid off." },
-    // Mi Cuenta (features/settings/MyAccountPage) and /eliminar-cuenta (features/account/DeleteAccountInfoPage)
+    // Mi Cuenta (features/settings/MyAccountPage). /eliminar-cuenta has its own text in seo/deleteAccount.ts
     "account.title": { es: "Mi Cuenta", en: "My Account" },
     "account.rowSub": { es: "Tu email, tu plan y eliminar la cuenta", en: "Your email, your plan and deleting the account" },
     "account.email": { es: "Email", en: "Email" },
@@ -891,14 +891,6 @@ const translations: Record<string, Record<Language, string>> = {
     "account.failed": { es: "No pudimos eliminar la cuenta. No se borró nada; intenta de nuevo.", en: "We couldn't delete the account. Nothing was deleted; try again." },
     "account.demo": { es: "El demo es compartido: no se puede eliminar.", en: "The demo is shared: it can't be deleted." },
     "account.deleted": { es: "Tu cuenta fue eliminada.", en: "Your account was deleted." },
-    "deleteInfo.title": { es: "Eliminar tu cuenta de KoreX", en: "Delete your KoreX account" },
-    "deleteInfo.lead": { es: "Puedes eliminar tu cuenta y todos tus datos cuando quieras, desde la app.", en: "You can delete your account and all your data anytime, from the app." },
-    "deleteInfo.step1": { es: "Inicia sesión en KoreX.", en: "Sign in to KoreX." },
-    "deleteInfo.step2": { es: "Ve a Ajustes → Mi Cuenta.", en: "Go to Settings → My Account." },
-    "deleteInfo.step3": { es: "Toca Eliminar mi cuenta y confirma.", en: "Tap Delete my account and confirm." },
-    "deleteInfo.what": { es: "Se borran tus cuentas, deudas, pagos, metas, historial y conexiones con tu IA. Es permanente.", en: "Your accounts, debts, payments, goals, history and AI connections are erased. It's permanent." },
-    "deleteInfo.store": { es: "Si pagas una suscripción, cancélala en la tienda donde la compraste (Google Play o la web): eliminar la cuenta no la cancela.", en: "If you pay for a subscription, cancel it in the store where you bought it (Google Play or the web): deleting the account doesn't cancel it." },
-    "deleteInfo.button": { es: "Iniciar sesión para eliminar mi cuenta", en: "Sign in to delete my account" },
     // Ajustes → Conecta tu IA (components/ConnectAI): link first, token kit as the advanced option
     "connect.link.title": { es: "Conectar por enlace", en: "Connect by link" },
     "connect.link.step1": { es: "Abre tu asistente.", en: "Open your assistant." },
