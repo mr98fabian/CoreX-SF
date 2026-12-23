@@ -50,13 +50,13 @@ def monthly_surplus(cashflow_items, debts: List["DebtAccount"], subscriptions=()
     income on record, so the caller can fall back to its declared default."""
     income = expenses = Decimal("0")
     for amount, frequency in subscriptions:
-        expenses += monthly_amount(amount, frequency)
+        expenses += abs(monthly_amount(amount, frequency))
     for amount, frequency, is_income in cashflow_items:
         monthly = monthly_amount(amount, frequency)
         if is_income:
-            income += monthly
+            income += abs(monthly)
         else:
-            expenses += monthly
+            expenses += abs(monthly)
     if income <= 0:
         return None
     payments = sum((plan_minimum(d) for d in debts if d.balance > 0), Decimal("0"))
@@ -89,8 +89,9 @@ class DebtAccount:
     
     @property
     def monthly_rate(self) -> Decimal:
-        """Convert annual APR to monthly rate."""
-        return (self.interest_rate / Decimal('100')) / Decimal('12')
+        """Convert annual APR to monthly rate. Clamped to >= 0: a negative APR
+        is a data error and must never make a debt shrink by itself."""
+        return max(Decimal('0'), (self.interest_rate / Decimal('100')) / Decimal('12'))
     
     @property
     def is_revolving(self) -> bool:
@@ -404,8 +405,8 @@ def get_velocity_target(debts: List[DebtAccount]) -> Optional[DebtAccount]:
     if not active_debts:
         return None
     
-    # Avalanche: Highest interest rate first
-    return max(active_debts, key=lambda d: d.interest_rate)
+    # Avalanche: Highest interest rate first; tie-break by highest balance, then name
+    return max(active_debts, key=lambda d: (d.interest_rate, d.balance, d.name))
 
 
 def detect_debt_alerts(debts: List[DebtAccount]) -> List[Dict]:
@@ -884,7 +885,8 @@ def debt_path(
     if free is None:
         cont_debts = [DebtAccount(name=a.name, balance=q(a.balance + plan["accrued"].get(a.name, Decimal('0'))),
                                   interest_rate=a.interest_rate, min_payment=a.min_payment, due_day=a.due_day,
-                                  closing_day=a.closing_day or 0, debt_subtype=a.debt_subtype)
+                                  closing_day=a.closing_day or 0, debt_subtype=a.debt_subtype,
+                                  credit_limit=getattr(a, 'credit_limit', Decimal('0')))
                       for a in plan["state"] if a.balance > 0]
         cont = daily_series(cont_debts, Decimal(str(extra_monthly)), is_payday=is_payday, today=end + timedelta(days=1))
         daily += cont["daily_series"]
@@ -1157,7 +1159,7 @@ def generate_projected_calendar(
         # 1b. Check for Recurring Expenses (non-debt bills: rent, utilities, etc.)
         for expense in recurring_expenses:
             if _event_hits(expense, current_date):
-                amount = expense["amount"]
+                amount = Decimal(str(expense["amount"]))
                 running_balance -= amount
                 daily_events.append({
                     "name": expense["name"],
@@ -1169,7 +1171,7 @@ def generate_projected_calendar(
         # 2. Check for Income
         for income in recurring_incomes:
             if _event_hits(income, current_date):
-                amount = income["amount"]
+                amount = Decimal(str(income["amount"]))
                 running_balance += amount
                 daily_events.append({
                     "name": income["name"],
@@ -1606,7 +1608,7 @@ def _simulate_freedom_path(
             
             # --- Avalanche: all extra to the highest APR (U-13: no gap-first) ---
             active_debts = [d for d in sim_debts if d.balance > 0]
-            active_debts.sort(key=lambda x: x.interest_rate, reverse=True)
+            active_debts.sort(key=lambda x: (x.interest_rate, x.balance, x.name), reverse=True)
             
             for debt in active_debts:
                 if available_for_attack <= 0:

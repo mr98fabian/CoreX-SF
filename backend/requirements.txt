@@ -16,6 +16,7 @@ PyJWT[crypto]==2.15.1
 alembic>=1.13.0
 python-dateutil==2.9.0.post0
 pytest==8.3.5
+hypothesis==6.177.1  # property-based tests (RR-09/RR-10)
 slowapi==0.1.9
 tzdata==2026.6
 webauthn==3.0.1

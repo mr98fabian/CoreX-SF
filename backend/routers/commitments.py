@@ -135,7 +135,8 @@ def try_match_commitments(session, user_id: str, tx) -> bool:
         return False
     pending = session.exec(select(Commitment).where(
         Commitment.user_id == user_id, Commitment.status == "pending",
-        Commitment.account_id == tx.account_id)).all()
+        Commitment.account_id == tx.account_id)
+        .order_by(Commitment.due_date, Commitment.id)).all()
     for c in pending:
         # Amount tolerance: within 5%
         diff = abs(tx_amount - c.amount)

@@ -245,7 +245,7 @@ def update_account_balance(account, amount: Decimal, category: str = None) -> De
     abs_amt = abs(amount)
 
     if account.type == "debt":
-        if category == "payment":
+        if is_payment_category(category):
             applied = min(abs_amt, account.balance)
             account.balance -= applied
             return applied
